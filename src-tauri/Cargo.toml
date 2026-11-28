@@ -37,7 +37,7 @@ diesel = { version = "2", features = ["sqlite", "returning_clauses_for_sqlite_3_
 libsqlite3-sys = { version = "0.30", features = ["bundled"] }
 arboard = "3"
 image = { version = "0.25", default-features = false, features = ["png"] }
-base64 = "0.22"
+base64 = "0.23"
 md5 = "0.8.1"
 fontdb = "0.23"
 os_info = "3"
