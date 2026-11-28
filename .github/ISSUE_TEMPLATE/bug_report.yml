@@ -1,0 +1,74 @@
+name: Bug report
+description: 报告可复现的问题
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。提交前请先搜索已有 Issue，并确认使用的是最新版本。
+        安全漏洞请不要公开提交，请参考 SECURITY.md 使用私密报告。
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 实际发生了什么？是否稳定复现？
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 ...
+        2. 点击 ...
+        3. 观察到 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+      description: 你原本期望发生什么？
+
+  - type: input
+    id: version
+    attributes:
+      label: Raindrops 版本
+      description: 设置页底部可以看到版本号
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Windows 版本
+      placeholder: Windows 11 24H2 (26100)
+    validations:
+      required: true
+
+  - type: input
+    id: webview
+    attributes:
+      label: WebView2 版本
+      description: 可在日志头的 WebView 行中找到
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志
+      description: |
+        日志位于 %LOCALAPPDATA%\com.raindrops.desktop\logs\raindrops.log。
+        请只贴相关片段，并确认不含敏感剪贴板内容。
+      render: text
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过已有 Issue，并确认使用的是最新版本
+          required: true

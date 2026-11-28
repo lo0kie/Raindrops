@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- 降饱和的灰蓝渐变：保留蓝色识别度，但去掉高饱和的鲜艳感 -->
+    <linearGradient id="drop" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#8ab4e8" />
+      <stop offset="0.42" stop-color="#5a8ccc" />
+      <stop offset="1" stop-color="#345a94" />
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.7" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+  </defs>
+
+  <!-- 单一水滴：以水滴中心等比放大，让主体占满画布约 86% -->
+  <g transform="translate(512 528) scale(1.16) translate(-512 -528)">
+    <path d="M512 150 C512 150 782 448 782 636 A270 270 0 1 1 242 636 C242 448 512 150 512 150 Z" fill="url(#drop)" />
+    <!-- 玻璃高光 -->
+    <path d="M430 470 C400 560 388 630 398 690 C402 716 430 726 446 706 C462 686 452 596 474 520 C486 480 446 442 430 470 Z" fill="url(#sheen)" opacity="0.8" />
+    <ellipse cx="600" cy="742" rx="120" ry="86" fill="#1e2b3d" opacity="0.08" filter="url(#soft)" />
+  </g>
+</svg>

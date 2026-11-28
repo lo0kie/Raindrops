@@ -1,0 +1,532 @@
+@import 'tailwindcss';
+
+/* 滚动边缘羽化端点：注册为 <number> 才能参与 transition，0=不羽化、1=全羽化。
+ * 两端点均为 0 时渐变整体不透明，等价于无遮罩。 */
+@property --fade-start {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --fade-end {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/* 暗色模式按 class 切换：根元素加 .dark 即生效 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ===== 亮色 token（默认）=====
+ * 语义化命名，组件只引用语义 token，不直接写色值。
+ */
+@theme {
+  /* window 是半透明玻璃层；canvas 保持不透明，供文字/选中态使用 */
+  --color-window: rgb(255 255 255 / 0.32);
+  --color-canvas: #ffffff;
+  --color-surface: rgb(255 255 255 / 0.45);
+  --color-surface-hover: rgb(255 255 255 / 0.6);
+  --color-control: rgb(255 255 255 / 0.55);
+  --color-control-hover: #e5e5e5;
+  --color-border: #e5e5e5;
+  /* 浮层底色：不透明，比 canvas 略深以与窗口区分；各主题在 color-styles.json 覆盖 */
+  --color-overlay: #f2f2f4;
+  /* 滑块轨道底色：与浮层底色拉开对比，避免玻璃配色下看不清轨道 */
+  --color-track: #d4d4d8;
+  --color-content: #171717;
+  --color-content-muted: #454545;
+  --color-accent: #3b82f6;
+
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+
+  /* 全局字号整体上调 1px，间距不受影响 */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.0625rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.3125rem;
+
+  /* 卡片 / 输入框 / 弹层统一使用更大的圆角，窗口外圈也跟随该值 */
+  --radius-lg: 1rem;
+
+  /* 毛玻璃：四处浮层共用。浮层底色用各主题明确的不透明 --color-overlay（见 color-styles.json），
+   * 避免 WebView2 对 color-mix 多层嵌套解析不稳定导致浮层发透；blur 仅作轻微质感补充。 */
+  --glass-blur: blur(20px) saturate(160%);
+
+  /* 列表行间距与内容左右边距，由排版设置覆盖 */
+  --list-gap: 0.5rem;
+  --list-padding: 0.75rem;
+}
+
+/* ===== 主题 =====
+ * 配色 token 与 no-blur/window-inactive 的实色覆盖都来自
+ * presentation/theme/themes.json，由 themes.ts 运行时写入动态样式表；
+ * CSS 只保留默认亮色与跨主题通用规则。
+ */
+
+/* 关闭模糊：窗口背景切回不透明 canvas，浮层取消毛玻璃（底色本就是实色，无需切换） */
+:root:is(.no-blur, .window-inactive) {
+  --color-window: var(--color-canvas);
+  --glass-blur: none;
+}
+
+/* 基础层：应用默认配色 */
+@layer base {
+  html {
+    color-scheme: light dark;
+    background-color: transparent;
+    /* 桌面应用：页面本身不滚动，滚动全部交给内部容器 */
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+  }
+
+  body {
+    /* 让 Windows Acrylic / Mica 原生材质透过 webview 显示 */
+    background-color: var(--color-window);
+    color: var(--color-content);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    border-radius: var(--radius-lg);
+  }
+
+  #app {
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+  }
+
+  /* 全局超椭圆圆角：所有已设置 border-radius 的元素统一生效；
+     不支持 corner-shape 的内核会自动忽略，保留普通圆角 */
+  *,
+  *::before,
+  *::after {
+    corner-shape: squircle;
+  }
+
+  /* 正圆控件保持圆形：开关、滑块、刻度、色块等 */
+  .rounded-full {
+    corner-shape: round;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes toast-out {
+    from {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+
+  /* 毛玻璃浮层：提示条 / 下拉框 / 更多菜单 / 弹窗共用一套不透明底色与轻微背景模糊。
+   * 关闭模糊时根变量把 --glass-blur 切为 none，底色不变。 */
+  .toast-item,
+  .select-content,
+  .history-more-menu,
+  .dialog-content {
+    background-color: var(--color-overlay) !important;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+
+  .toast-item[data-state='open'] {
+    animation: toast-in 160ms ease-out;
+  }
+
+  .toast-item[data-state='closed'] {
+    animation: toast-out 140ms ease-in forwards;
+  }
+
+  /* 弹窗：用独立的 scale / opacity 属性做动画，避免覆盖居中的 transform */
+  @keyframes dialog-overlay-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes dialog-overlay-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes dialog-content-in {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  @keyframes dialog-content-out {
+    from {
+      opacity: 1;
+      scale: 1;
+    }
+    to {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  .dialog-overlay[data-state='open'] {
+    animation: dialog-overlay-in 160ms ease-out;
+  }
+
+  .dialog-overlay[data-state='closed'] {
+    animation: dialog-overlay-out 140ms ease-in forwards;
+  }
+
+  .dialog-content[data-state='open'] {
+    animation: dialog-content-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dialog-content[data-state='closed'] {
+    animation: dialog-content-out 140ms ease-in forwards;
+  }
+
+  /* 悬浮预览：淡入 + 轻微缩放，不覆盖 popper 的 transform */
+  @keyframes tooltip-preview-in {
+    from {
+      opacity: 0;
+      scale: 0.97;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  .tooltip-preview[data-state='delayed-open'],
+  .tooltip-preview[data-state='instant-open'] {
+    animation: tooltip-preview-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* 下拉框：只动 opacity / scale / translate，保留 popper 写入的 transform 定位 */
+  @keyframes select-content-in {
+    from {
+      opacity: 0;
+      scale: 0.97;
+      translate: 0 -4px;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes select-content-out {
+    from {
+      opacity: 1;
+      scale: 1;
+      translate: 0 0;
+    }
+    to {
+      opacity: 0;
+      scale: 0.98;
+      translate: 0 -3px;
+    }
+  }
+
+  .select-content[data-state='open'] {
+    animation: select-content-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .select-content[data-state='closed'] {
+    animation: select-content-out 110ms ease-in forwards;
+  }
+
+  /* 切换筛选时列表整体淡入淡出 */
+  .list-fade-enter-active {
+    transition: opacity 160ms ease-out;
+  }
+
+  .list-fade-leave-active {
+    transition: opacity 100ms ease-in;
+  }
+
+  .list-fade-enter-from,
+  .list-fade-leave-to {
+    opacity: 0;
+  }
+
+  /* 聚焦 / 失焦切换实色时平滑过渡 */
+  body,
+  .bg-window,
+  .bg-surface,
+  .bg-surface-hover,
+  .bg-control {
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease;
+  }
+
+  /* 桌面工具：全局禁用文字选中，输入框等可交互元素按需恢复 */
+  :root {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* 按钮文字不换行：窄窗口下标签保持在单行，避免按钮被撑成多行 */
+  button {
+    white-space: nowrap;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* 仅在窗口真正拖动期间切换为抓取光标；悬浮可拖拽区域不改变 */
+  :root.window-dragging,
+  :root.window-dragging * {
+    cursor: grabbing !important;
+  }
+
+  /* 去掉 number 输入框的原生加减按钮（WebKit 需显式伪元素） */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+/* ===== 过渡动画（命名约定对齐 FretLogic）===== */
+@layer components {
+  /* 路由 / 页面切换：淡入淡出 */
+  .v-transition-fade-enter-active,
+  .v-transition-fade-leave-active {
+    transition: opacity 150ms ease;
+  }
+  .v-transition-fade-enter-from,
+  .v-transition-fade-leave-to {
+    opacity: 0;
+  }
+
+  /* 设置项展开/收起：Collapsible 管状态，grid 行高过渡自适应内容高度 */
+  .setting-reveal {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 160ms ease;
+  }
+  .setting-reveal[data-state='open'],
+  .setting-reveal:has([data-state='open']) {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  /* 0fr 收起要求子项允许收缩，并裁掉展开内容 */
+  .setting-reveal > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* 列表增删：FLIP 重排 + 缩放淡入淡出 */
+  .v-transition-list-move {
+    transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .v-transition-list-enter-active,
+  .v-transition-list-leave-active {
+    transition:
+      opacity 150ms ease,
+      transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* 离场元素脱离文档流，让后续项立即 FLIP 补位 */
+  .v-transition-list-leave-active {
+    position: absolute !important;
+  }
+  .v-transition-list-enter-from,
+  .v-transition-list-leave-to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+
+  /* 历史条目增删：纯透明度 + 轻微位移，不用 FLIP，兼容虚拟化行与拖拽排序 */
+  .history-item-enter {
+    animation: history-item-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .history-item-leave {
+    animation: history-item-out 200ms ease-in forwards;
+    pointer-events: none;
+  }
+  @keyframes history-item-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes history-item-out {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+
+  /* reka-ui ScrollArea：覆盖式细滚动条，不占内容布局 */
+  .reka-scrollbar {
+    /* 覆盖 Radix 写入的内联定位：贴满上下、右 2px、宽 4px */
+    top: 0 !important;
+    bottom: 0 !important;
+    right: 2px !important;
+    left: auto !important;
+    width: 4px !important;
+    padding: 0 !important;
+    z-index: 20;
+    --reka-scroll-area-thumb-width: 4px;
+  }
+  /* hover 模式由 Presence 控制挂载，data-state 切换动画会让它在退场动画结束后才卸载 */
+  .reka-scrollbar[data-state='visible'] {
+    animation: reka-scrollbar-in 140ms ease-out;
+  }
+  .reka-scrollbar[data-state='hidden'] {
+    animation: reka-scrollbar-out 140ms ease-in;
+  }
+  @keyframes reka-scrollbar-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes reka-scrollbar-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  .reka-thumb {
+    border-radius: 999px;
+    background: var(--color-content-muted);
+    opacity: 0.55;
+    cursor: pointer;
+    transition:
+      opacity 150ms ease,
+      background 150ms ease;
+  }
+  .reka-thumb:hover,
+  .reka-thumb[data-state='dragging'] {
+    opacity: 0.9;
+    background: var(--color-accent);
+  }
+  .reka-thumb[data-state='hidden'] {
+    opacity: 0;
+  }
+
+  /* 滚动边缘羽化：mask 遮罩两端渐变，端点量由 useScrollFade 按滚动位置实时翻转。
+   * 用 mask 而非背景色 overlay，任意玻璃态下都没有色带。 */
+  .edge-fade {
+    --fade-size: 20px;
+    mask-image: linear-gradient(
+      to bottom,
+      rgb(0 0 0) 0,
+      rgb(0 0 0 / calc(1 - var(--fade-start))) 0,
+      rgb(0 0 0) var(--fade-size),
+      rgb(0 0 0) calc(100% - var(--fade-size)),
+      rgb(0 0 0 / calc(1 - var(--fade-end)))
+    );
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      rgb(0 0 0) 0,
+      rgb(0 0 0 / calc(1 - var(--fade-start))) 0,
+      rgb(0 0 0) var(--fade-size),
+      rgb(0 0 0) calc(100% - var(--fade-size)),
+      rgb(0 0 0 / calc(1 - var(--fade-end)))
+    );
+    transition:
+      --fade-start 150ms ease,
+      --fade-end 150ms ease;
+  }
+
+  /* 悬浮提示内的滚动条贴到最右侧，避免压住正文 */
+  .tooltip-scroll .reka-scrollbar {
+    right: 0 !important;
+  }
+
+  /* 拖拽排序（sortablejs） */
+  .sortable-ghost {
+    opacity: 0.3;
+  }
+  .sortable-chosen {
+    cursor: grabbing;
+  }
+}
+
+/* ===== 无障碍 ===== */
+/* 键盘焦点统一可见；.keyboard-focus 由 App.vue 在 Tab 导航时开启、指针按下时关闭，
+   这样文本输入框被鼠标点击时也不会出现焦点边框（浏览器对文本框的 :focus-visible 恒为真） */
+.keyboard-focus
+  :where(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    [role='option'],
+    [role='menuitem'],
+    [role='button'],
+    [tabindex]
+  ):focus-visible {
+  outline: 2px solid var(--color-accent) !important;
+  outline-offset: 2px;
+}
+
+.keyboard-focus :is([role='list'], [role='listbox']):focus-visible {
+  outline-offset: -2px;
+}
+
+/* 原生取色器本身透明，焦点框画在外层色块上；同样只在键盘态出现 */
+.keyboard-focus .setting-color-swatch:has(:focus) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

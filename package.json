@@ -1,0 +1,89 @@
+{
+  "name": "raindrops",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Windows clipboard history manager built with Tauri 2 and Vue 3.",
+  "author": "lo0kie",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lo0kie/Raindrops.git"
+  },
+  "homepage": "https://github.com/lo0kie/Raindrops#readme",
+  "bugs": {
+    "url": "https://github.com/lo0kie/Raindrops/issues"
+  },
+  "keywords": [
+    "clipboard",
+    "clipboard-manager",
+    "tauri",
+    "vue",
+    "windows"
+  ],
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:desktop": "node scripts/dev.mjs",
+    "dev:log": "node -e \"require('fs').createReadStream('.tauri-dev.log').pipe(process.stdout)\"",
+    "dev:stop": "node scripts/stop.mjs",
+    "build": "node scripts/check-boundaries.mjs && vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "check": "node scripts/check-boundaries.mjs && node scripts/check-commands.mjs && vue-tsc --noEmit && cargo check --manifest-path src-tauri/Cargo.toml",
+    "check:commands": "node scripts/check-commands.mjs",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml --lib",
+    "format": "prettier --write . && cargo fmt --all --manifest-path src-tauri/Cargo.toml",
+    "format:check": "prettier --check . && cargo fmt --all --manifest-path src-tauri/Cargo.toml -- --check",
+    "lint": "eslint . --max-warnings 0 && cargo clippy --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings",
+    "lint:fix": "eslint . --fix && prettier --write . && cargo fmt --all --manifest-path src-tauri/Cargo.toml",
+    "version:check": "node scripts/check-version.mjs",
+    "version:bump": "node scripts/bump-version.mjs",
+    "icons": "node scripts/generate-icons.cjs",
+    "gen:pinyin": "node scripts/generate-pinyin-overrides.mjs",
+    "verify": "pnpm version:check && pnpm build && pnpm test && cargo check --manifest-path src-tauri/Cargo.toml",
+    "clean": "node -e \"const fs=require('node:fs');for(const p of ['dist','.tauri-dev.log','.tauri-dev.pid'])fs.rmSync(p,{recursive:true,force:true})\"",
+    "package:fast": "node scripts/package-fast.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tanstack/vue-virtual": "^3.13.54",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-opener": "^2",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
+    "@vueuse/core": "^14.4.0",
+    "pinia": "^3.0.3",
+    "reka-ui": "^2",
+    "sortablejs": "^1.15.7",
+    "v-wave": "^3.1.1",
+    "vue": "^3.5.13",
+    "vue-i18n": "^11.4.24",
+    "vue-router": "^4.6.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@iconify-json/lucide": "^1.2.128",
+    "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/cli": "^2",
+    "@types/node": "^26.4.1",
+    "@types/sortablejs": "^1.15.9",
+    "@vitejs/plugin-vue": "^6.0.7",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "pinyin-pro": "^3.29.5",
+    "prettier": "^3.10.1",
+    "sharp": "^0.35.5",
+    "tailwindcss": "^4.3.3",
+    "terser": "^5.51.4",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "unplugin-icons": "^23.0.1",
+    "vite": "^8.0.16",
+    "vue-tsc": "^3.3.5"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "defaultLayout": "default",
+  "layouts": [
+    {
+      "id": "default",
+      "labelKey": "settings.layouts.default",
+      "fontSize": 16,
+      "cornerRadius": 16,
+      "listGap": 8,
+      "listPadding": 12,
+      "compactList": false,
+      "contentMaxLines": 3,
+      "fontFamily": "system"
+    },
+    {
+      "id": "custom",
+      "labelKey": "settings.layouts.custom",
+      "fontSize": 16,
+      "cornerRadius": 16,
+      "listGap": 8,
+      "listPadding": 12,
+      "compactList": false,
+      "contentMaxLines": 3,
+      "fontFamily": "system"
+    }
+  ]
+}
