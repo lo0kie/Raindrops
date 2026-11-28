@@ -1,5 +1,9 @@
-// 把 GitHub Release 产物镜像到 Gitee Release。
+// 把 GitHub Release 产物镜像到 Gitee Release（国内手动下载点）。
 // 需要 env: GITEE_TOKEN / GITEE_OWNER / GITEE_REPO / TAG；产物目录默认 gitee-assets。
+// 可选 env: TARGET_COMMITISH（tag 指向的 commit SHA，缺省用 main 分支名）。
+//
+// 做法参考 OplusKey-lsposed 的 tools/gitee-release.sh：先查后建、表单编码、
+// target_commitish 必填、超时重试、按附件名判重。
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -9,6 +13,7 @@ const token = process.env.GITEE_TOKEN;
 const owner = process.env.GITEE_OWNER;
 const repo = process.env.GITEE_REPO;
 const tag = process.env.TAG;
+const target = process.env.TARGET_COMMITISH ?? 'main';
 const assetDir = process.env.ASSET_DIR ?? 'gitee-assets';
 
 if (!token || !owner || !repo || !tag) {
@@ -16,92 +21,129 @@ if (!token || !owner || !repo || !tag) {
   process.exit(1);
 }
 
-const api = `https://gitee.com/api/v5/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+const api = `https://gitee.com/api/v5/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases`;
 
-function redact(url) {
-  const parsed = new URL(url);
-  if (parsed.searchParams.has('access_token')) parsed.searchParams.set('access_token', '***');
-  return parsed.toString();
-}
-
-async function request(url, init) {
-  const response = await fetch(url, init);
-  const text = await response.text();
-  let data = null;
-  if (text) {
+/** 请求超时：小请求 60s，上传整包 300s；只兜连接/5xx 类临时故障，重试 2 次 */
+async function request(url, init = {}, timeoutMs = 60_000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      data = JSON.parse(text);
-    } catch {
-      data = text;
+      const response = await fetch(url, { ...init, signal: controller.signal });
+      const text = await response.text();
+      let data = null;
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = text;
+        }
+      }
+      if (!response.ok) {
+        // 4xx 是业务错误（参数错/已存在），重试无意义，直接抛
+        const error = new Error(`${init.method ?? 'GET'} -> ${response.status}: ${text}`);
+        if (response.status < 500 && response.status !== 429) throw error;
+        lastError = error;
+        continue;
+      }
+      clearTimeout(timer);
+      return data;
+    } catch (error) {
+      lastError = error;
+      if (error.name === 'AbortError') break;
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 3000));
     }
   }
-  if (!response.ok) {
-    throw new Error(`${init?.method ?? 'GET'} ${redact(url)} -> ${response.status}: ${text}`);
+  clearTimeout(timer);
+  throw lastError ?? new Error('[gitee] 请求失败');
+}
+
+/** 表单参数：Gitee 对 application/x-www-form-urlencoded 支持最稳 */
+function form(params) {
+  const body = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) body.append(key, String(value));
   }
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  };
+}
+
+/** 按 tag 查已有 Release；没有时 Gitee 返回 200 + 字面量 null（不是 404） */
+async function findRelease() {
+  const data = await request(`${api}/tags/${encodeURIComponent(tag)}?access_token=${encodeURIComponent(token)}`);
+  return data && typeof data === 'object' && !Array.isArray(data) && data.id ? data : null;
+}
+
+/** 建或更新 Release，返回带 id 的对象 */
+async function ensureRelease() {
+  const name = `Raindrops ${tag}`;
+  const body = `Windows installer for Raindrops ${tag}.`;
+  const existing = await findRelease();
+  if (existing) {
+    // PATCH 必带 tag_name；target_commitish 也带上，避免删 tag 重打后仍指向旧提交
+    const init = form({
+      access_token: token,
+      tag_name: tag,
+      name,
+      body,
+      target_commitish: target,
+    });
+    init.method = 'PATCH';
+    const data = await request(`${api}/${existing.id}?access_token=${encodeURIComponent(token)}`, init);
+    console.log(`[gitee] 更新已有 Release ${tag} 正文（id ${existing.id}）`);
+    if (!data?.id) return existing;
+    return data;
+  }
+
+  // 创建：target_commitish 必填，否则 400 target_commitish is missing
+  const data = await request(
+    `${api}?access_token=${encodeURIComponent(token)}`,
+    form({
+      access_token: token,
+      tag_name: tag,
+      name,
+      body,
+      target_commitish: target,
+    })
+  );
+  console.log(`[gitee] 已建 Release ${tag}（id ${data?.id}）`);
   return data;
 }
 
-/** 优先创建；已存在时按 tag 查找，保证重复运行不失败 */
-async function ensureRelease() {
+/** 读取附件列表失败时降级为空（按名字判重失效，但上传仍可进行） */
+async function listAttachmentNames(releaseId) {
   try {
-    return await request(`${api}/releases?access_token=${encodeURIComponent(token)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        access_token: token,
-        tag_name: tag,
-        name: `Raindrops ${tag}`,
-        body: `Windows installer for Raindrops ${tag}.`,
-        prerelease: false,
-      }),
-    });
-  } catch (error) {
-    console.warn(`[gitee] 创建 Release 失败，尝试按 tag 查找: ${error.message}`);
-  }
-  try {
-    return await request(`${api}/releases/tags/${encodeURIComponent(tag)}?access_token=${encodeURIComponent(token)}`);
-  } catch (error) {
-    console.warn(`[gitee] 按 tag 查找失败，改为遍历 Release 列表: ${error.message}`);
-  }
-  try {
-    const releases = await request(`${api}/releases?access_token=${encodeURIComponent(token)}&per_page=100`);
-    const found = Array.isArray(releases) ? releases.find(item => item.tag_name === tag) : null;
-    if (found) return found;
-  } catch (error) {
-    console.warn(`[gitee] 遍历 Release 列表失败: ${error.message}`);
-  }
-  throw new Error(`找不到 Gitee Release（${tag}），请确认 Gitee 仓库已同步该 tag`);
-}
-
-async function listAttachments(releaseId) {
-  try {
-    const data = await request(`${api}/releases/${releaseId}/attach_files?access_token=${encodeURIComponent(token)}`);
-    return Array.isArray(data) ? data : (data?.attach_files ?? []);
+    const data = await request(`${api}/${releaseId}/attach_files?access_token=${encodeURIComponent(token)}`);
+    const items = Array.isArray(data) ? data : (data?.attach_files ?? []);
+    return new Set(items.map(item => item.name));
   } catch (error) {
     console.warn(`[gitee] 读取附件列表失败，跳过去重: ${error.message}`);
-    return [];
+    return new Set();
   }
 }
 
-async function deleteAttachment(releaseId, attachmentId) {
-  try {
-    await request(
-      `${api}/releases/${releaseId}/attach_files/${attachmentId}?access_token=${encodeURIComponent(token)}`,
-      { method: 'DELETE' }
-    );
-  } catch (error) {
-    console.warn(`[gitee] 删除旧附件失败，继续上传: ${error.message}`);
-  }
-}
-
+/** 上传单个附件；「已存在」类错误视为幂等成功 */
 async function uploadFile(releaseId, filePath, fileName) {
   const form = new FormData();
   form.append('access_token', token);
   form.append('file', new Blob([await readFile(filePath)]), fileName);
-  return request(`${api}/releases/${releaseId}/attach_files?access_token=${encodeURIComponent(token)}`, {
-    method: 'POST',
-    body: form,
-  });
+  try {
+    return await request(
+      `${api}/${releaseId}/attach_files?access_token=${encodeURIComponent(token)}`,
+      { method: 'POST', body: form },
+      300_000
+    );
+  } catch (error) {
+    if (/exist|已存在|重复/i.test(error.message)) {
+      console.warn(`[gitee] 附件已存在，跳过: ${fileName}`);
+      return null;
+    }
+    throw error;
+  }
 }
 
 /** 按平台注册表改写 latest.json 的下载地址；签名与镜像无关，保持不变 */
@@ -152,16 +194,16 @@ if (missingPlatforms.length > 0) {
 
 const latestFile = files.includes('latest.json') ? 'latest.json' : null;
 
-const existing = await listAttachments(releaseId);
-for (const attachment of existing) {
-  if (!files.includes(attachment.name)) continue;
-  console.log(`[gitee] 删除同名旧附件: ${attachment.name}`);
-  await deleteAttachment(releaseId, attachment.id);
-}
+// 按名字判重：已在 Gitee 上的附件跳过，避免删了又传
+const existingNames = await listAttachmentNames(releaseId);
 
 // 先传安装包与签名，拿到 Gitee 的真实下载地址后再改写并上传 latest.json
 const uploadedUrls = new Map();
 for (const name of files.filter(file => file !== latestFile)) {
+  if (existingNames.has(name)) {
+    console.log(`[gitee] 跳过（已存在）: ${name}`);
+    continue;
+  }
   console.log(`[gitee] 上传: ${name}`);
   const result = await uploadFile(releaseId, join(assetDir, name), name);
   const url = result?.browser_download_url ?? result?.download_url ?? null;
@@ -170,7 +212,11 @@ for (const name of files.filter(file => file !== latestFile)) {
 
 if (latestFile) {
   await rewriteLatest(installerByPlatform, uploadedUrls);
-  console.log(`[gitee] 上传: ${latestFile}`);
-  await uploadFile(releaseId, join(assetDir, latestFile), latestFile);
+  if (existingNames.has(latestFile)) {
+    console.log(`[gitee] 跳过（已存在）: ${latestFile}`);
+  } else {
+    console.log(`[gitee] 上传: ${latestFile}`);
+    await uploadFile(releaseId, join(assetDir, latestFile), latestFile);
+  }
 }
 console.log(`[gitee] 完成: https://gitee.com/${owner}/${repo}/releases/tag/${tag}`);

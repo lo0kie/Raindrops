@@ -138,15 +138,29 @@ const estimateRowSize = (index: number): number => {
 };
 
 /**
- * 挂载后把行的真实高度交给 tanstack 测量。
- * reka-ui 的虚拟列表只按估值定位，短文本行、图片行与估值不一致时会留下多余间距。
+ * 挂载后把行的真实高度（含行间距）交给 tanstack 虚拟器。
+ * reka-ui 的虚拟列表只按估值定位，短文本行、图片行与估值不一致时会留下多余间距；
+ * 间距放在虚拟行尺寸里而不是 DOM 内边距，点击行间空白不会命中条目。
  * @param rowRef - ListboxItem 的组件实例（取其根元素）或 DOM 节点
  * @param virtualizer - reka-ui 插槽暴露的 tanstack 虚拟器实例
+ * @param index - 行在 items 中的下标
  * @returns 无返回值
  */
-function measureVirtualRow(rowRef: unknown, virtualizer: { measureElement: (node: Element | null) => void }) {
+function measureVirtualRow(
+  rowRef: unknown,
+  virtualizer: { resizeItem: (index: number, size: number) => void },
+  index: number
+) {
   const node = (rowRef as { $el?: unknown } | null)?.$el ?? rowRef;
-  if (node instanceof HTMLElement) virtualizer.measureElement(node);
+  if (!(node instanceof HTMLElement)) return;
+  /** 节点可能还没插入文档（挂载期 ref 早于父级插入），此时留到下一帧再量 */
+  const measure = () => {
+    if (!node.isConnected) return;
+    const gap = index === store.items.length - 1 ? 0 : settingsStore.listGap;
+    virtualizer.resizeItem(index, node.getBoundingClientRect().height + gap);
+  };
+  if (node.isConnected) measure();
+  else requestAnimationFrame(measure);
 }
 
 /**
@@ -498,15 +512,12 @@ onUnmounted(deactivateHistory);
               >
                 <template #default="{ option, virtualizer, virtualItem }">
                   <ListboxItem
-                    :ref="el => measureVirtualRow(el, virtualizer)"
+                    :ref="el => measureVirtualRow(el, virtualizer, virtualItem.index)"
                     :value="option.id"
                     :data-id="option.id"
                     :disabled="store.leavingIds.has(option.id)"
                     class="w-full"
-                    :style="{
-                      paddingInline: `var(--list-padding)`,
-                      paddingBottom: virtualItem.index === store.items.length - 1 ? '0' : `${settingsStore.listGap}px`,
-                    }"
+                    :style="{ paddingInline: `var(--list-padding)` }"
                     @select="onItemSelect"
                   >
                     <HistoryItem
@@ -629,12 +640,13 @@ onUnmounted(deactivateHistory);
           :key="index"
           appearance="soft"
           size="xs"
+          class="border"
           :class="[
             selectedSegments.has(index)
-              ? 'border-accent bg-accent/15 text-accent'
+              ? 'border-accent! bg-accent/15! text-accent! hover:bg-accent/25!'
               : seg.word
-                ? 'border-border bg-control text-content hover:bg-surface-hover'
-                : 'border-border bg-control text-content-muted hover:bg-surface-hover',
+                ? 'border-border! bg-control! text-content! hover:bg-surface-hover!'
+                : 'border-border! bg-control! text-content-muted! hover:bg-surface-hover!',
           ]"
           @pointerdown="onPointerDown(index, $event)"
           @pointerenter="onPointerEnter(index)"

@@ -294,6 +294,7 @@ const timeText = computed(() =>
             <div class="flex shrink-0 items-center gap-1" @pointerenter.stop="closePreviewNow" @pointermove.stop>
               <AppButton
                 icon-only
+                appearance="ghost"
                 :aria-label="t('history.copy')"
                 @pointerdown.stop
                 @click.stop="emit('copy', item.id)"
@@ -302,6 +303,7 @@ const timeText = computed(() =>
               </AppButton>
               <AppButton
                 icon-only
+                appearance="ghost"
                 :aria-label="t('history.open')"
                 @pointerdown.stop
                 @click.stop="emit('open', item.id)"
@@ -311,6 +313,7 @@ const timeText = computed(() =>
               <AppButton
                 v-if="segmentable"
                 icon-only
+                appearance="ghost"
                 :aria-label="t('history.segment')"
                 @pointerdown.stop
                 @click.stop="emit('segment', item.id)"
@@ -327,8 +330,9 @@ const timeText = computed(() =>
               >
                 <AppButton
                   icon-only
+                  appearance="ghost"
                   :class="
-                    item.pinned ? 'bg-accent! text-canvas! hover:bg-accent!' : 'text-content-muted hover:text-accent'
+                    item.pinned ? 'bg-accent! text-canvas! hover:bg-accent!' : 'text-content-muted hover:text-accent!'
                   "
                 >
                   <PinIcon />
@@ -336,7 +340,8 @@ const timeText = computed(() =>
               </Toggle>
               <AppButton
                 icon-only
-                tone="danger"
+                appearance="ghost"
+                class="hover:bg-red-500/15! hover:text-red-500!"
                 :aria-label="t('history.remove')"
                 @pointerdown.stop
                 @click.stop="emit('remove', item.id)"
@@ -344,7 +349,9 @@ const timeText = computed(() =>
                 <TrashIcon />
               </AppButton>
             </div>
-            <span class="ml-auto flex-none whitespace-nowrap text-xs leading-4 text-content-muted">{{ timeText }}</span>
+            <span class="ml-auto flex-none whitespace-nowrap text-[11px] leading-4 text-content-muted">{{
+              timeText
+            }}</span>
           </div>
 
           <!-- 拖拽手柄：前端隐藏入口，排序接口链路保留（composable / store.reorder / Tauri 命令） -->

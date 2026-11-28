@@ -4,6 +4,7 @@
 //! 再发送 Ctrl+V。非 Windows 平台保留空实现，保证其他平台仍可编译。
 
 use crate::application::port::WindowControlPort;
+use crate::domain::entity::now_millis;
 
 #[cfg(windows)]
 use std::ffi::c_void;
@@ -19,9 +20,22 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 #[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow, SW_RESTORE, SetForegroundWindow,
-    ShowWindow,
+    GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
+    SW_RESTORE, SetForegroundWindow, ShowWindow,
 };
+
+/// 失焦后延迟采样的等待时间（毫秒）：留给用户切窗动作完成、前台稳定。
+#[cfg(windows)]
+const DELAY_SAMPLE_MS: u64 = 180;
+
+/// 粘贴流程结束后的保护期（毫秒）：hide 引发的失焦事件可能异步延迟到达，
+/// 这段时间内到达的失焦一律视为粘贴副作用，不刷新前台记录。
+#[cfg(windows)]
+const PASTE_GUARD_MS: i64 = 400;
+
+/// 上次粘贴流程结束的时间戳（毫秒），供延迟采样辨别迟到的失焦事件。
+#[cfg(windows)]
+static LAST_PASTE_END: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// 显示本应用窗口前的前台窗口句柄（原始值，避免跨线程持有 Win32 句柄类型）
 static LAST_FOREGROUND: std::sync::Mutex<Option<isize>> = std::sync::Mutex::new(None);
@@ -32,12 +46,31 @@ static PASTE_IN_PROGRESS: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 /// 窗口失焦时调用：把用户新切到的前台窗口更新为粘贴目标。
 /// 粘贴流程自身引发的失焦要跳过，否则会把记录污染成桌面或刚恢复的目标窗口。
 ///
+/// 失焦事件触发瞬间，Windows 的前台窗口往往还是桌面或正处于切换中间态，
+/// 立刻采样会把这些窗口记成粘贴目标。因此延迟到切换完成后再采样。
+///
 /// # 返回
 /// 无返回值；仅在非粘贴流程中刷新全局前台窗口记录。
 pub fn remember_foreground_on_blur() {
     if PASTE_IN_PROGRESS.load(std::sync::atomic::Ordering::SeqCst) {
         return;
     }
+    #[cfg(windows)]
+    std::thread::spawn(|| {
+        // 给 Windows 完成焦点切换留出时间，避免在切换中间态采样到桌面
+        std::thread::sleep(Duration::from_millis(DELAY_SAMPLE_MS));
+        // 延迟期间可能已进入粘贴流程，此时不能再覆盖前台记录
+        if PASTE_IN_PROGRESS.load(std::sync::atomic::Ordering::SeqCst) {
+            return;
+        }
+        // hide 引发的失焦事件可能迟到：若粘贴刚结束不久，这次失焦属于粘贴副作用，跳过
+        let last_end = LAST_PASTE_END.load(std::sync::atomic::Ordering::SeqCst) as i64;
+        if now_millis().saturating_sub(last_end) < PASTE_GUARD_MS {
+            return;
+        }
+        remember_foreground();
+    });
+    #[cfg(not(windows))]
     remember_foreground();
 }
 
@@ -49,6 +82,11 @@ pub fn remember_foreground_on_blur() {
 /// # 返回
 /// 无返回值；更新全局 `PASTE_IN_PROGRESS` 原子标志。
 pub fn set_paste_in_progress(value: bool) {
+    #[cfg(windows)]
+    if !value {
+        // 记录粘贴结束时刻，供延迟采样跳过 hide 引发、迟到到达的失焦事件
+        LAST_PASTE_END.store(now_millis() as u64, std::sync::atomic::Ordering::SeqCst);
+    }
     PASTE_IN_PROGRESS.store(value, std::sync::atomic::Ordering::SeqCst);
 }
 
@@ -70,9 +108,40 @@ pub fn remember_foreground() {
         if pid == std::process::id() {
             return;
         }
+        // 桌面、任务栏等 shell 窗口不是粘贴目标：切到桌面时前台是 Progman/WorkerW，
+        // 记成目标会导致下次粘贴「往前找」到这些非输入窗口而不是用户真正的应用
+        if !is_text_input_target(hwnd) {
+            log::debug!("前台窗口不是输入目标，跳过记录: pid={pid}");
+            return;
+        }
         if let Ok(mut saved) = LAST_FOREGROUND.lock() {
             *saved = Some(hwnd.0 as isize);
+            log::debug!("记录前台窗口 hwnd={:?} pid={pid}", hwnd.0);
         }
+    }
+}
+
+/// 判断窗口是否是合理的粘贴目标：必须可见，且不属于桌面/任务栏等 shell 窗口类。
+/// 这些窗口类没有可粘贴的输入区，把它们记成目标会让粘贴落在错误位置。
+///
+/// # 参数
+/// - `hwnd`: 待判断的窗口句柄，调用前需确认有效。
+///
+/// # 返回
+/// `true` 表示可作为粘贴目标；`false` 表示是桌面/任务栏等应忽略的窗口。
+#[cfg(windows)]
+unsafe fn is_text_input_target(hwnd: HWND) -> bool {
+    unsafe {
+        if !IsWindowVisible(hwnd).as_bool() {
+            return false;
+        }
+        let mut class = [0u16; 64];
+        let len = GetClassNameW(hwnd, &mut class);
+        let name = String::from_utf16_lossy(&class[..len as usize]).to_ascii_lowercase();
+        !matches!(
+            name.as_str(),
+            "progman" | "workerw" | "shell_traywnd" | "shell_secondarytraywnd"
+        )
     }
 }
 

@@ -161,7 +161,7 @@ pub trait ClipboardRepository: Send + Sync {
     /// 刷新成功返回 `Ok(())`；写库失败返回错误信息。
     fn touch_item(&self, id: i64, now: i64) -> Result<(), String>;
 
-    /// 更新置顶状态
+    /// 更新置顶状态；置顶时新条目排到所有已置顶条目前面
     ///
     /// # 参数
     /// - `id`: 条目主键

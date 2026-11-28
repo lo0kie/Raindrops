@@ -621,6 +621,8 @@ impl ClipboardRepository for SqliteClipboardRepository {
     }
 
     /// 更新条目的置顶状态。
+    /// 置顶时把排序值插到所有已置顶条目前面，保证最近置顶的排在最前；
+    /// 取消置顶时恢复按创建时间推导的排序值，回到未置顶区的正常位置。
     ///
     /// # 参数
     /// - `id`: 条目主键。
@@ -630,10 +632,41 @@ impl ClipboardRepository for SqliteClipboardRepository {
     /// `Ok(())` 表示更新成功（即使 id 不存在也不报错）；`Err` 为更新失败信息。
     fn set_pinned(&self, id: i64, pinned: bool) -> Result<(), String> {
         let mut conn = self.lock_conn()?;
-        diesel::update(clipboard_items::table.find(id as i32))
-            .set(clipboard_items::pinned.eq(pinned))
-            .execute(&mut *conn)
-            .map_err(|e| format!("更新置顶失败: {e}"))?;
+        if pinned {
+            let min_pinned: Option<i64> = clipboard_items::table
+                .filter(clipboard_items::pinned.eq(true))
+                .filter(clipboard_items::id.ne(id as i32))
+                .select(diesel::dsl::min(clipboard_items::sort_order))
+                .first(&mut *conn)
+                .map_err(|e| format!("读取置顶排序值失败: {e}"))?;
+            let min_all: Option<i64> = clipboard_items::table
+                .select(diesel::dsl::min(clipboard_items::sort_order))
+                .first(&mut *conn)
+                .map_err(|e| format!("读取最小排序值失败: {e}"))?;
+            let sort_order = min_pinned.or(min_all).unwrap_or(0) - 1;
+            diesel::update(clipboard_items::table.find(id as i32))
+                .set((
+                    clipboard_items::pinned.eq(true),
+                    clipboard_items::sort_order.eq(sort_order),
+                ))
+                .execute(&mut *conn)
+                .map_err(|e| format!("更新置顶失败: {e}"))?;
+        } else {
+            // 取消置顶：恢复为按创建时间推导的排序值，回到未置顶区的正常位置
+            let created_at: Option<i64> = clipboard_items::table
+                .find(id as i32)
+                .select(clipboard_items::created_at)
+                .first(&mut *conn)
+                .optional()
+                .map_err(|e| format!("读取条目创建时间失败: {e}"))?;
+            diesel::update(clipboard_items::table.find(id as i32))
+                .set((
+                    clipboard_items::pinned.eq(false),
+                    clipboard_items::sort_order.eq(created_at.map_or(0, |value| -value)),
+                ))
+                .execute(&mut *conn)
+                .map_err(|e| format!("更新置顶失败: {e}"))?;
+        }
         self.invalidate_query_cache();
         Ok(())
     }

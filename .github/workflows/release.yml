@@ -60,31 +60,6 @@ jobs:
           pnpm check
           pnpm test
 
-      # Gitee Release 需要对应 tag 已存在；先同步 tag，失败在长构建前暴露
-      - name: Sync tag to Gitee
-        if: env.GITEE_TOKEN != ''
-        shell: bash
-        env:
-          TAG: ${{ github.ref_name }}
-          GIT_TERMINAL_PROMPT: '0'
-        run: |
-          git remote add gitee "https://${GITEE_OWNER}:${GITEE_TOKEN}@gitee.com/${GITEE_OWNER}/${GITEE_REPO}.git" ||
-            git remote set-url gitee "https://${GITEE_OWNER}:${GITEE_TOKEN}@gitee.com/${GITEE_OWNER}/${GITEE_REPO}.git"
-          local_sha=$(git rev-parse "refs/tags/${TAG}^{}")
-          # 注解 tag 取 peel 后的提交；轻量 tag 没有 ^{}，直接取引用本身
-          remote_sha=$(git ls-remote gitee "refs/tags/${TAG}^{}" | awk '{print $1}')
-          if [ -z "$remote_sha" ]; then
-            remote_sha=$(git ls-remote gitee "refs/tags/${TAG}" | awk '{print $1}')
-          fi
-          if [ -z "$remote_sha" ]; then
-            git push gitee "refs/tags/${TAG}"
-          elif [ "$remote_sha" = "$local_sha" ]; then
-            echo "Gitee 已存在同名 tag 且指向同一提交，跳过推送"
-          else
-            echo "Gitee 已存在 tag ${TAG} 但指向 ${remote_sha}，本地为 ${local_sha}，请手动确认" >&2
-            exit 1
-          fi
-
       # 多架构预留：平台清单见 scripts/release-platforms.mjs；当前只配置 x64
       - name: Build and publish release
         uses: tauri-apps/tauri-action@v0
@@ -112,13 +87,19 @@ jobs:
           gh release view "${{ github.ref_name }}" --json tagName,isDraft,isPrerelease,url,assets > release.json
           node scripts/verify-release-assets.mjs release.json
 
-      # 可选：把同一批产物镜像到 Gitee，供国内用户手动下载
+      # 可选：把同一批产物镜像到 Gitee，供国内用户手动下载。
+      # tag 不在这里用 git push 同步 —— GitHub runner 到 Gitee 的 HTTPS 常 Connection reset，
+      # 且没必要：Gitee Release API 带 target_commitish 会用该 SHA 自动建 tag。
+      # 源码与 tag 由维护者本地手动推 Gitee（一次性、不走 CI）。
       - name: Upload to Gitee release
         if: env.GITEE_TOKEN != ''
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
+          # Gitee 创建 Release 必填 target_commitish；用 tag 指向的 commit SHA，
+          # 避免删 tag 重打后仍指向旧提交
+          TARGET_COMMITISH: ${{ github.sha }}
         run: |
           rm -rf gitee-assets
           mkdir -p gitee-assets
