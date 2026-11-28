@@ -39,7 +39,7 @@ arboard = "3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 base64 = "0.22"
 md5 = "0.8.1"
-fontdb = "0.23"
+fontdb = "0.24"
 os_info = "3"
 time = { version = "0.3", features = ["local-offset"] }
 obfstr = "0.4.6"
