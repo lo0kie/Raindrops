@@ -285,6 +285,24 @@ pub trait AutoStartPort: Send + Sync {
     fn is_enabled(&self) -> Result<bool, String>;
 }
 
+/// Windows 系统集成端口：Win+V 让位、管理员提权、提权自启；非 Windows 平台空实现。
+pub trait SystemPort: Send + Sync {
+    /// 当前进程是否已提权为管理员
+    fn is_elevated(&self) -> bool;
+    /// 以管理员身份重启应用（触发 UAC）
+    fn restart_as_admin(&self) -> Result<(), String>;
+    /// Win+V 是否已让位
+    fn is_win_v_optimized(&self) -> Result<bool, String>;
+    /// 让位/恢复 Win+V，返回注册表是否实际改动
+    fn set_win_v_optimized(&self, enable: bool) -> Result<bool, String>;
+    /// 重启资源管理器让热键改动生效
+    fn restart_explorer(&self) -> Result<(), String>;
+    /// 提权自启任务是否已安装
+    fn is_elevated_autostart_enabled(&self) -> bool;
+    /// 开关提权自启（需要管理员令牌或经提权 helper）
+    fn set_elevated_autostart(&self, enable: bool) -> Result<(), String>;
+}
+
 /// 托盘图标端口
 pub trait TrayPort: Send + Sync {
     /// 显示或隐藏托盘图标。

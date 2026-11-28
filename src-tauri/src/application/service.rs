@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use crate::application::capture::ClipboardCapture;
 use crate::application::port::{
     AutoStartPort, ClipboardEntryTransformer, ClipboardPort, FileDialogPort, FileStoragePort, FontPort, ImageCodecPort,
-    MetricsPort, PlatformPort, ShortcutRegistryPort, TrayPort, WebDavPort, WindowControlPort, WindowEffectsPort,
-    WindowVisibilityPort,
+    MetricsPort, PlatformPort, ShortcutRegistryPort, SystemPort, TrayPort, WebDavPort, WindowControlPort,
+    WindowEffectsPort, WindowVisibilityPort,
 };
 use crate::domain::repository::ClipboardRepository;
 use crate::domain::repository::SettingsRepository;
@@ -49,6 +49,8 @@ pub struct AppStateDeps {
     pub metrics: Arc<dyn MetricsPort>,
     /// WebDAV 远端传输端口
     pub webdav: Arc<dyn WebDavPort>,
+    /// Windows 系统集成端口
+    pub system: Arc<dyn SystemPort>,
 }
 
 /// 应用运行时状态：仓储 + 剪贴板/文件端口 + 自身写入抑制标记
@@ -86,6 +88,8 @@ pub struct AppState {
     pub metrics: Arc<dyn MetricsPort>,
     /// WebDAV 远端传输端口
     pub webdav: Arc<dyn WebDavPort>,
+    /// Windows 系统集成端口
+    pub system: Arc<dyn SystemPort>,
     /// 剪贴板捕获与自身写入抑制
     pub capture: ClipboardCapture,
     /// 历史条目上限（运行时可被设置修改）
@@ -135,6 +139,7 @@ impl AppState {
             tray: deps.tray,
             metrics: deps.metrics,
             webdav: deps.webdav,
+            system: deps.system,
             capture,
             max_items,
             window_pinned: Arc::new(AtomicBool::new(false)),

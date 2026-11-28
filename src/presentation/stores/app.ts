@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
-import { platformUseCases, windowUseCases } from '@/composition/bootstrap';
+import { platformUseCases, systemUseCases, windowUseCases } from '@/composition/bootstrap';
 import type { PlatformCapabilities } from '@/domain/entity/platform';
 import { logDebug } from '@/presentation/logger';
+import { notify } from '@/presentation/toast';
 
 // 应用 UI 状态：窗口固定状态
 export const useAppStore = defineStore('app', () => {
@@ -15,6 +16,12 @@ export const useAppStore = defineStore('app', () => {
   let backToTopHandler: (() => void) | null = null;
   /** 当前平台能力；加载失败时为 null，调用方按“全部支持”处理 */
   const platform = ref<PlatformCapabilities | null>(null);
+  /** 当前进程是否已提权为管理员 */
+  const isElevated = ref(false);
+  /** Win+V 是否已让位给本应用（系统剪贴板历史关闭） */
+  const isWinVOptimized = ref(false);
+  /** 提权自启任务是否已安装 */
+  const isElevatedAutostart = ref(false);
 
   /**
    * 从后端加载当前平台能力信息，失败时置空交由调用方按“全部支持”处理。
@@ -26,6 +33,57 @@ export const useAppStore = defineStore('app', () => {
       logDebug('app:platform', platform.value);
     } catch {
       platform.value = null;
+    }
+  }
+
+  /**
+   * 从后端加载 Windows 系统集成状态（提权身份 / Win+V 让位 / 提权自启）。
+   * @returns 无返回值（异步完成加载）
+   */
+  async function loadSystemState() {
+    const [elevated, winV, elevatedAutostart] = await Promise.all([
+      systemUseCases.isElevated(),
+      systemUseCases.isWinVOptimized(),
+      systemUseCases.isElevatedAutostartEnabled(),
+    ]);
+    isElevated.value = elevated;
+    isWinVOptimized.value = winV;
+    isElevatedAutostart.value = elevatedAutostart;
+    logDebug('app:systemState', { elevated, winV, elevatedAutostart });
+  }
+
+  /**
+   * 让位/恢复 Win+V。改动注册表后重启资源管理器使其立即生效。
+   * @param enable - true 让位给本应用，false 恢复系统默认
+   * @returns 无返回值（失败抛给调用方提示）
+   */
+  async function setWinVOptimized(enable: boolean) {
+    const changed = await systemUseCases.setWinVOptimized(enable);
+    if (changed) await systemUseCases.restartExplorer();
+    isWinVOptimized.value = enable;
+  }
+
+  /**
+   * 开关提权自启（管理员令牌下直接装任务，否则弹 UAC 走 helper）。
+   * @param enable - true 安装最高权限登录任务
+   * @returns 无返回值（失败抛给调用方提示）
+   */
+  async function setElevatedAutostart(enable: boolean) {
+    await systemUseCases.setElevatedAutostart(enable);
+    isElevatedAutostart.value = enable;
+    if (enable) isElevated.value = await systemUseCases.isElevated();
+  }
+
+  /**
+   * 以管理员身份重启应用。UAC 取消时抛错，当前进程保持运行。
+   * @returns 无返回值
+   */
+  async function restartAsAdmin() {
+    try {
+      await systemUseCases.restartAsAdmin();
+    } catch (e) {
+      notify('settings.elevationCancelled', 'error');
+      throw e;
     }
   }
 
@@ -89,7 +147,14 @@ export const useAppStore = defineStore('app', () => {
     pinned,
     backToTopEnabled,
     platform,
+    isElevated,
+    isWinVOptimized,
+    isElevatedAutostart,
     loadPlatform,
+    loadSystemState,
+    setWinVOptimized,
+    setElevatedAutostart,
+    restartAsAdmin,
     loadPinned,
     setPinned,
     togglePinned,

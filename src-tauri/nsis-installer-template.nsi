@@ -1,8 +1,4 @@
 Unicode true
-; 卸载后清理：auto-launch 在任务管理器启动列表留下的启用状态标记（Tauri 默认卸载脚本不清此处）
-!macro NSIS_HOOK_POSTUNINSTALL
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "raindrops"
-!macroend
 
 ManifestDPIAware true
 ; Add in `dpiAwareness` `PerMonitorV2` to manifest for Windows 10 1607+ (note this should not affect lower versions since they should be able to ignore this and pick up `dpiAware` `true` set by `ManifestDPIAware true`)
@@ -22,6 +18,39 @@ ManifestDPIAwareness PerMonitorV2
 ; see https://github.com/tauri-apps/tauri/pull/15422#discussion_r3289239624
 
 !include MUI2.nsh
+!include LogicLib.nsh
+; 卸载后清理：auto-launch 启动标记、提权自启任务、Win+V 让位改动
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; 1. auto-launch 在任务管理器启动列表留下的启用状态标记（Tauri 默认卸载脚本不清此处）
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "raindrops"
+
+  ; 2. 提权自启任务：否则卸载后任务仍尝试拉起已不存在的程序
+  ExecWait 'schtasks /Delete /TN "Raindrops\ElevatedAutostart" /F' $5
+
+  ; 3. 恢复 Win+V：从 DisabledHotkeys 去掉 V（保留其它字母），恢复剪贴板历史
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" "DisabledHotkeys"
+  StrCpy $1 ""
+  StrLen $2 $0
+  StrCpy $3 0
+  ${Do} 
+    ${If} $3 >= $2
+      ${Break}
+    ${EndIf}
+    StrCpy $4 $0 1 $3
+    ${IfNot} $4 == "V"
+      StrCpy $1 "$1$4"
+    ${EndIf}
+    IntOp $3 $3 + 1
+  ${Loop}
+  ${If} $1 == ""
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" "DisabledHotkeys"
+  ${Else}
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" "DisabledHotkeys" $1
+  ${EndIf}
+  WriteRegDWORD HKCU "Software\Microsoft\Clipboard" "EnableClipboardHistory" 1
+  WriteRegDWORD HKCU "Software\Microsoft\Clipboard" "EnableCloudClipboard" 1
+!macroend
+
 !include FileFunc.nsh
 !include x64.nsh
 !include WordFunc.nsh
@@ -43,24 +72,24 @@ ${StrLoc}
 !define VERSIONWITHBUILD "0.1.0.0"
 !define HOMEPAGE "https://github.com/lo0kie/Raindrops"
 !define INSTALLMODE "currentUser"
-!define LICENSE "C:\Users\Administrator\coding\raindrops\src-tauri\target\release\nsis\x64\license_file"
+!define LICENSE "{{license}}"
 !define INSTALLERICON ""
 !define SIDEBARIMAGE ""
 !define HEADERIMAGE ""
 !define UNINSTALLERICON ""
 !define UNINSTALLERHEADERIMAGE ""
 !define MAINBINARYNAME "raindrops"
-!define MAINBINARYSRCPATH "C:\Users\Administrator\coding\raindrops\src-tauri\target\release\raindrops.exe"
+!define MAINBINARYSRCPATH "{{main_binary_path}}"
 !define BUNDLEID "com.raindrops.desktop"
 !define COPYRIGHT "Copyright (c) 2026 lo0kie"
 !define OUTFILE "nsis-output.exe"
 !define ARCH "x64"
-!define ADDITIONALPLUGINSPATH "C:\Users\Administrator\AppData\Local\tauri\NSIS\Plugins\x86-unicode\additional"
+!define ADDITIONALPLUGINSPATH "{{additional_plugins_path}}"
 !define ALLOWDOWNGRADES "true"
 !define DISPLAYLANGUAGESELECTOR "true"
 !define INSTALLWEBVIEW2MODE "embedBootstrapper"
 !define WEBVIEW2INSTALLERARGS "/silent"
-!define WEBVIEW2BOOTSTRAPPERPATH "C:\Users\Administrator\AppData\Local\tauri\MicrosoftEdgeWebview2Setup.exe"
+!define WEBVIEW2BOOTSTRAPPERPATH "{{webview2_bootstrapper_path}}"
 !define WEBVIEW2INSTALLERPATH ""
 !define MINIMUMWEBVIEW2VERSION ""
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCTNAME}"
@@ -504,8 +533,9 @@ LangString choowHowToInstall 0 ""
 !insertmacro MUI_LANGUAGE "English"
 LangString choowHowToInstall 0 ""
 !insertmacro MUI_RESERVEFILE_LANGDLL
-  !include "C:\Users\Administrator\coding\raindrops\src-tauri\target\release\nsis\x64\SimpChinese.nsh"
-  !include "C:\Users\Administrator\coding\raindrops\src-tauri\target\release\nsis\x64\English.nsh"
+{{#each language_files}}
+!include "{{this}}"
+{{/each}}
 
 Function .onInit
   ${GetOptions} $CMDLINE "/P" $PassiveMode

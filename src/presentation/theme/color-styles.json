@@ -18,14 +18,18 @@
         "--color-content-muted": "#454545",
         "--color-accent": "#3b82f6",
         "--color-overlay": "#f2f2f4",
-        "--color-track": "#d4d4d8"
+        "--color-track": "#d4d4d8",
+        "--color-card": "rgb(255 255 255 / 0.22)",
+        "--color-card-hover": "rgb(255 255 255 / 0.35)"
       },
       "opaqueTokens": {
         "--color-surface": "#ebebeb",
         "--color-surface-hover": "#dedede",
         "--color-control": "#ffffff",
         "--color-control-hover": "#e5e5e5",
-        "--color-border": "#d5d5d5"
+        "--color-border": "#d5d5d5",
+        "--color-card": "#ebebeb",
+        "--color-card-hover": "#dedede"
       }
     },
     {
@@ -44,12 +48,16 @@
         "--color-content-muted": "#b9b3c2",
         "--color-accent": "#a78bfa",
         "--color-overlay": "#3a3540",
-        "--color-track": "#26222b"
+        "--color-track": "#26222b",
+        "--color-card": "rgb(56 52 60 / 0.5)",
+        "--color-card-hover": "rgb(70 68 73 / 0.62)"
       },
       "opaqueTokens": {
         "--color-surface": "#38343c",
         "--color-surface-hover": "#464449",
-        "--color-control": "#4b4752"
+        "--color-control": "#4b4752",
+        "--color-card": "#38343c",
+        "--color-card-hover": "#464449"
       }
     },
     {
@@ -68,12 +76,16 @@
         "--color-content-muted": "#a3abb8",
         "--color-accent": "#88c0d0",
         "--color-overlay": "#333c49",
-        "--color-track": "#222a36"
+        "--color-track": "#222a36",
+        "--color-card": "rgb(46 52 64 / 0.5)",
+        "--color-card-hover": "rgb(59 66 82 / 0.62)"
       },
       "opaqueTokens": {
         "--color-surface": "#2e3440",
         "--color-surface-hover": "#3b4252",
-        "--color-control": "#3b4252"
+        "--color-control": "#3b4252",
+        "--color-card": "#2e3440",
+        "--color-card-hover": "#3b4252"
       }
     },
     {
@@ -92,12 +104,16 @@
         "--color-content-muted": "#b8b9c6",
         "--color-accent": "#bd93f9",
         "--color-overlay": "#3a3d4e",
-        "--color-track": "#262936"
+        "--color-track": "#262936",
+        "--color-card": "rgb(57 61 78 / 0.5)",
+        "--color-card-hover": "rgb(68 71 90 / 0.62)"
       },
       "opaqueTokens": {
         "--color-surface": "#393d4e",
         "--color-surface-hover": "#44475a",
-        "--color-control": "#44475a"
+        "--color-control": "#44475a",
+        "--color-card": "#393d4e",
+        "--color-card-hover": "#44475a"
       }
     }
   ]

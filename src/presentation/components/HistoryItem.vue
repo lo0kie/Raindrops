@@ -260,11 +260,11 @@ const timeText = computed(() =>
         :aria-setsize="total"
         :aria-label="visualKind ? displayContent : item.content"
         tabindex="-1"
-        class="group relative flex cursor-pointer gap-2 rounded-lg border border-border bg-surface px-2.5 transition-colors hover:bg-surface-hover"
+        class="group relative flex cursor-pointer gap-2 rounded-lg border border-border bg-card px-2.5 transition-colors hover:bg-card-hover"
         :class="[
           compact && !visualKind ? 'py-1.5' : 'py-2',
           visualKind ? 'items-center' : 'items-start',
-          active ? 'border-accent bg-surface-hover' : '',
+          active ? 'border-accent bg-card-hover' : '',
           entering ? 'history-item-enter' : '',
           leaving ? 'history-item-leave' : '',
         ]"

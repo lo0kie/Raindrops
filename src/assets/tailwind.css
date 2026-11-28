@@ -25,6 +25,9 @@
   --color-canvas: #ffffff;
   --color-surface: rgb(255 255 255 / 0.45);
   --color-surface-hover: rgb(255 255 255 / 0.6);
+  /* 列表/搜索框/设置行底色：模糊开启时比 surface 更透，让窗口材质透出；关闭模糊时切回实色 */
+  --color-card: rgb(255 255 255 / 0.22);
+  --color-card-hover: rgb(255 255 255 / 0.35);
   --color-control: rgb(255 255 255 / 0.55);
   --color-control-hover: #e5e5e5;
   --color-border: #e5e5e5;
@@ -108,6 +111,16 @@
 
   /* 正圆控件保持圆形：开关、滑块、刻度、色块等 */
   .rounded-full {
+    corner-shape: round;
+  }
+
+  /* v-wave 的容器与波纹由脚本动态创建，不参与全局超椭圆：
+     容器跟随宿主形状（开关是正圆胶囊、普通按钮是超椭圆），波纹本体保持正圆 */
+  [data-v-wave-container-internal] {
+    corner-shape: inherit;
+  }
+
+  [data-v-wave-container-internal] * {
     corner-shape: round;
   }
 

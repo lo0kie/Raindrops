@@ -9,6 +9,7 @@ import { createMetricsUseCases } from '@/application/use-case/metrics-use-cases'
 import { createPlatformUseCases } from '@/application/use-case/platform-use-cases';
 import { createSettingsUseCases } from '@/application/use-case/settings-use-cases';
 import { createSyncUseCases } from '@/application/use-case/sync-use-cases';
+import { createSystemUseCases } from '@/application/use-case/system-use-cases';
 import { createTagUseCases } from '@/application/use-case/tag-use-cases';
 import { createUpdaterUseCases } from '@/application/use-case/updater-use-cases';
 import { createUpdateUseCases } from '@/application/use-case/update-use-cases';
@@ -20,6 +21,7 @@ import { TauriLogRepository } from '@/infrastructure/tauri/tauri-log';
 import { TauriMetricsRepository } from '@/infrastructure/tauri/tauri-metrics';
 import { TauriPlatformRepository } from '@/infrastructure/tauri/tauri-platform';
 import { TauriSyncRepository } from '@/infrastructure/tauri/tauri-sync';
+import { TauriSystemRepository } from '@/infrastructure/tauri/tauri-system';
 import { TauriTagRepository } from '@/infrastructure/tauri/tauri-tags';
 import { TauriUpdaterRepository } from '@/infrastructure/tauri/tauri-updater';
 import { RemoteUpdateRepository } from '@/infrastructure/tauri/release-update';
@@ -45,6 +47,7 @@ const logRepository = new TauriLogRepository();
 const metricsRepository = new TauriMetricsRepository();
 const syncRepository = new TauriSyncRepository();
 const tagRepository = new TauriTagRepository();
+const systemRepository = new TauriSystemRepository();
 
 export const clipboardUseCases = createClipboardUseCases(clipboardRepository);
 export const settingsUseCases = createSettingsUseCases(settingsRepository);
@@ -59,6 +62,7 @@ export const logUseCases = createLogUseCases(logRepository);
 export const metricsUseCases = createMetricsUseCases(metricsRepository);
 export const syncUseCases = createSyncUseCases(syncRepository);
 export const tagUseCases = createTagUseCases(tagRepository);
+export const systemUseCases = createSystemUseCases(systemRepository);
 
 /** 托盘事件订阅：只向表现层暴露应用语义，不暴露基础设施监听器本身 */
 export const appEvents = {

@@ -121,6 +121,7 @@ const virtualEnabled = computed(() => store.items.length >= VIRTUAL_MIN_ROWS);
  * 虚拟行高估值：以默认行数为基准，正文行数变化时按每行高度修正。
  * 图片项走固定缩略图；紧凑模式正文同样按设置行数截断，只是行高更紧凑。
  * reka-ui 的 Virtualizer 用索引回调，故按 index 取值。
+ * 估值含行间距，与虚拟分支给 ListboxItem 补的 paddingBottom 保持一致。
  * @param index - 行在 items 中的下标
  * @returns 该行的估计高度（px）
  */
@@ -128,11 +129,25 @@ const estimateRowSize = (index: number): number => {
   const item = store.items[index];
   if (!item) return 40;
   const kind = contentKindOf(item);
-  if (kind.visual) return kind.rowHeight + settingsStore.listGap;
-  // 紧凑卡片基准约 30px，每行约 18px（leading 1.25 × 14px 字号）
-  if (settingsStore.compactList) return 30 + (settingsStore.contentMaxLines - 1) * 18 + settingsStore.listGap;
-  return kind.rowHeight + (settingsStore.contentMaxLines - 3) * 20 + settingsStore.listGap;
+  // 行间距由虚拟项的 paddingBottom 承担；末行不需要额外下边距
+  const gap = index === store.items.length - 1 ? 0 : settingsStore.listGap;
+  if (kind.visual) return (settingsStore.compactList ? 56 : kind.rowHeight) + gap;
+  // 正文行高 17.5px（leading 1.25 × 14px）；紧凑模式只有正文，非紧凑再加底部操作行
+  if (settingsStore.compactList) return 14 + settingsStore.contentMaxLines * 17.5 + gap;
+  return kind.rowHeight + (settingsStore.contentMaxLines - 3) * 17.5 + gap;
 };
+
+/**
+ * 挂载后把行的真实高度交给 tanstack 测量。
+ * reka-ui 的虚拟列表只按估值定位，短文本行、图片行与估值不一致时会留下多余间距。
+ * @param rowRef - ListboxItem 的组件实例（取其根元素）或 DOM 节点
+ * @param virtualizer - reka-ui 插槽暴露的 tanstack 虚拟器实例
+ * @returns 无返回值
+ */
+function measureVirtualRow(rowRef: unknown, virtualizer: { measureElement: (node: Element | null) => void }) {
+  const node = (rowRef as { $el?: unknown } | null)?.$el ?? rowRef;
+  if (node instanceof HTMLElement) virtualizer.measureElement(node);
+}
 
 /**
  * 打字跳转用的行文本；正文前 200 字足够区分条目，避免整段超长文本进入匹配。
@@ -398,7 +413,7 @@ onUnmounted(deactivateHistory);
     <p class="sr-only" aria-live="polite" aria-atomic="true">{{ activeAnnouncement }}</p>
     <!-- 搜索框 -->
     <div v-if="settingsStore.showSearchBar" class="shrink-0 px-3 pb-2">
-      <label class="flex items-center gap-2 rounded-lg bg-surface px-2.5 py-1.5">
+      <label class="flex items-center gap-2 rounded-lg bg-card px-2.5 py-1.5">
         <SearchIcon class="h-4 w-4 shrink-0 text-content-muted" aria-hidden="true" />
         <span class="sr-only">{{ t('history.searchLabel') }}</span>
         <input
@@ -481,13 +496,17 @@ onUnmounted(deactivateHistory);
                 :text-content="typeAheadText"
                 :overscan="6"
               >
-                <template #default="{ option }">
+                <template #default="{ option, virtualizer, virtualItem }">
                   <ListboxItem
+                    :ref="el => measureVirtualRow(el, virtualizer)"
                     :value="option.id"
                     :data-id="option.id"
                     :disabled="store.leavingIds.has(option.id)"
                     class="w-full"
-                    :style="{ paddingInline: `var(--list-padding)` }"
+                    :style="{
+                      paddingInline: `var(--list-padding)`,
+                      paddingBottom: virtualItem.index === store.items.length - 1 ? '0' : `${settingsStore.listGap}px`,
+                    }"
                     @select="onItemSelect"
                   >
                     <HistoryItem

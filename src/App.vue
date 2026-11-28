@@ -151,9 +151,14 @@ onMounted(async () => {
   }
   windowReady = true;
 
-  const [pinned, platform] = await Promise.allSettled([appStore.loadPinned(), appStore.loadPlatform()]);
+  const [pinned, platform, systemState] = await Promise.allSettled([
+    appStore.loadPinned(),
+    appStore.loadPlatform(),
+    appStore.loadSystemState(),
+  ]);
   if (pinned.status === 'rejected') reportError('app:loadPinned', pinned.reason);
   if (platform.status === 'rejected') reportError('app:loadPlatform', platform.reason);
+  if (systemState.status === 'rejected') reportError('app:loadSystemState', systemState.reason);
   // 托盘"设置"菜单触发时跳转到设置页
   try {
     unlistenSettings = await appEvents.onSettingsRequested(() => {

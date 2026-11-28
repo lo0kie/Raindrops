@@ -160,6 +160,18 @@
     "clearTitle": "清空剪贴板历史？",
     "clearDescription": "所有历史记录将被永久删除，此操作无法撤销。",
     "cancel": "取消",
-    "confirmClear": "确认清空"
+    "confirmClear": "确认清空",
+    "winVOptimize": "替代 Win+V",
+    "winVOptimizeHint": "关闭系统剪贴板历史并重启资源管理器，让本应用接管 Win+V",
+    "restartExplorerFailed": "重启资源管理器失败，请手动重启 explorer.exe",
+    "elevatedAutostart": "以管理员身份开机自启",
+    "elevatedAutostartHint": "通过最高权限任务启动，免 UAC 弹窗；设置时需授权一次",
+    "restartAsAdmin": "以管理员身份重启",
+    "restart": "重启",
+    "elevationCancelled": "已取消管理员授权",
+    "elevatedBadge": "管理员",
+    "winVFailed": "Win+V 让位失败",
+    "elevatedAutostartOn": "已开启管理员自启",
+    "elevatedAutostartOff": "已关闭管理员自启"
   }
 }

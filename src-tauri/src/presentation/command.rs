@@ -622,3 +622,64 @@ pub async fn remove_item_tag(state: State<'_, AppState>, item_id: i64, tag_id: i
     let state = state.inner().clone();
     run_blocking(move || use_case::remove_item_tag(&state, item_id, tag_id)).await
 }
+
+/// 让位 Win+V：关闭系统剪贴板历史并从 DisabledHotkeys 中加/删 V。
+/// 前端调用 `invoke('set_win_v_optimized', { enable })`。
+/// 注册表改动需重启资源管理器才生效，重启操作由 `restart_explorer` 命令单独触发。
+///
+/// # 参数
+/// - `enable`: true 表示让位给本应用，false 表示恢复系统默认。
+///
+/// # 返回
+/// 返回注册表是否实际发生改动。
+#[tauri::command]
+pub fn set_win_v_optimized(state: State<'_, AppState>, enable: bool) -> Result<bool, String> {
+    use_case::set_win_v_optimized(&state, enable)
+}
+
+/// 查询 Win+V 是否已让位（V 被禁用且系统剪贴板历史关闭）。
+#[tauri::command]
+pub fn is_win_v_optimized(state: State<'_, AppState>) -> Result<bool, String> {
+    use_case::is_win_v_optimized(&state)
+}
+
+/// 重启资源管理器，让 Win+V 热键改动立即生效。
+#[tauri::command]
+pub fn restart_explorer(state: State<'_, AppState>) -> Result<(), String> {
+    use_case::restart_explorer(&state)
+}
+
+/// 当前进程是否已是管理员（UAC 提权后的完整令牌）。
+#[tauri::command]
+pub fn is_elevated(state: State<'_, AppState>) -> bool {
+    use_case::is_elevated(&state)
+}
+
+/// 以管理员身份重启应用：触发 UAC，用户确认后新进程以管理员运行、当前进程退出。
+/// 前端调用 `invoke('restart_as_admin')`；UAC 被取消时返回错误且当前进程保持运行。
+#[tauri::command]
+pub fn restart_as_admin(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    use_case::restart_as_admin(&state)?;
+    // ShellExecute 成功后才退出当前进程，避免用户取消 UAC 后应用消失
+    app.exit(0);
+    Ok(())
+}
+
+/// 查询提权自启（计划任务）是否已安装。
+#[tauri::command]
+pub fn is_elevated_autostart_enabled(state: State<'_, AppState>) -> bool {
+    use_case::is_elevated_autostart_enabled(&state)
+}
+
+/// 开关提权自启：通过一次性提权 helper 安装/卸载最高权限登录任务。
+/// 用户是管理员但当前为限制令牌时走 helper（一次 UAC）；已是完整管理员令牌则直接操作。
+///
+/// # 参数
+/// - `enable`: true 安装任务，false 卸载任务。
+///
+/// # 返回
+/// 成功返回 `Ok(())`；UAC 取消或系统操作失败返回错误。
+#[tauri::command]
+pub fn set_elevated_autostart(state: State<'_, AppState>, enable: bool) -> Result<(), String> {
+    use_case::set_elevated_autostart(&state, enable)
+}

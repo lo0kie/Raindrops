@@ -78,6 +78,7 @@ pub fn compose(app: &AppHandle, data_dir: &Path, db_path: &Path) -> Result<Compo
         tray: shell,
         metrics,
         webdav: Arc::new(WebDavStorage),
+        system: Arc::new(crate::infrastructure::windows_system::TauriSystemIntegration),
     });
     state.set_max_items(max_items);
     state.set_show_at_cursor(

@@ -34,6 +34,14 @@ use crate::presentation::EVENT_HISTORY_CHANGED;
 /// # 返回
 /// 无返回值；函数内部持有事件循环直到应用退出。
 pub fn run() {
+    // 提权 helper / 提权任务交接必须在单实例插件之前处理：
+    // 这两个分支都以独立进程启动、只做系统操作或把启动交给提权任务后立即退出，
+    // 不能走正常的单实例转发与 UI 初始化流程。
+    let startup_args: Vec<String> = std::env::args().collect();
+    if crate::infrastructure::windows_system::handle_startup_args(&startup_args) {
+        return;
+    }
+
     tauri::Builder::default()
         // 单实例：必须第一个注册。第二个进程会把参数转交给已运行实例后立即退出，
         // 避免重复占用数据库、重复轮询剪贴板和重复注册全局快捷键。
@@ -179,15 +187,20 @@ pub fn run() {
                 });
             }
 
-            // 8. 注册持久化的显示/隐藏快捷键；异常值回退到当前平台默认组合
+            // 8. 注册显示/隐藏快捷键；Win+V 让位时固定用 Win+V，否则用持久化组合
             let platform_default = state.platform.capabilities().default_shortcut;
             let toggle_shortcut = persisted_settings
                 .get(keys::TOGGLE_SHORTCUT)
                 .cloned()
                 .unwrap_or_else(|| platform_default.clone());
-            state.shortcut_registry.replace(&toggle_shortcut, &platform_default)?;
             state.set_toggle_shortcut(&toggle_shortcut);
-            log::info!("全局快捷键已注册: {toggle_shortcut}");
+            let effective_shortcut = if state.system.is_win_v_optimized().unwrap_or(false) {
+                crate::application::use_case::WIN_V_SHORTCUT
+            } else {
+                toggle_shortcut.as_str()
+            };
+            state.shortcut_registry.replace(effective_shortcut, &platform_default)?;
+            log::info!("全局快捷键已注册: {effective_shortcut}");
 
             log::info!("初始化完成，等待前端首帧就绪后显示窗口");
             Ok(())
@@ -228,6 +241,13 @@ pub fn run() {
             presentation::command::delete_tag,
             presentation::command::add_item_tag,
             presentation::command::remove_item_tag,
+            presentation::command::set_win_v_optimized,
+            presentation::command::is_win_v_optimized,
+            presentation::command::restart_explorer,
+            presentation::command::is_elevated,
+            presentation::command::restart_as_admin,
+            presentation::command::is_elevated_autostart_enabled,
+            presentation::command::set_elevated_autostart,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

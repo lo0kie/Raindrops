@@ -40,7 +40,7 @@ const DEFINITIONS: Record<ContentKind, Omit<ContentKindDefinition, 'kind'>> = {
     segmentable: false,
     hoverPreview: true,
     fullImagePreview: true,
-    rowHeight: 120,
+    rowHeight: 74,
   },
 };
 

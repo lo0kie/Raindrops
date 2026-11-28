@@ -12,7 +12,7 @@ import RotateCcwIcon from '~icons/lucide/rotate-ccw';
 import TrashIcon from '~icons/lucide/trash-2';
 import UploadIcon from '~icons/lucide/upload';
 
-import { backupUseCases } from '@/composition/bootstrap';
+import { backupUseCases, systemUseCases } from '@/composition/bootstrap';
 import {
   CONTENT_MAX_LINES_RANGE,
   CORNER_RADIUS_RANGE,
@@ -108,6 +108,10 @@ const maxItemsInput = ref(10000);
 const showClearConfirm = ref(false);
 const showResetConfirm = ref(false);
 const showLayoutDialog = ref(false);
+/** Win+V 让位/恢复进行中（含资源管理器重启） */
+const winVToggling = ref(false);
+/** 提权自启安装/卸载进行中（可能等待 UAC） */
+const elevatedAutostartToggling = ref(false);
 const scrollAreaRef = ref<{ viewport: HTMLElement } | null>(null);
 const clearTriggerRef = ref<InstanceType<typeof AppButton> | null>(null);
 const { rememberScroll, onCloseAutoFocus } = useDialogScrollRestore(scrollAreaRef, clearTriggerRef);
@@ -115,6 +119,85 @@ const { fontFamilyOptions, loadSystemFonts } = useSystemFonts();
 const { capturingShortcut, capturedDisplay, startShortcutCapture } = useShortcutCapture(shortcut =>
   settings.setToggleShortcut(shortcut)
 );
+
+/** 系统能力：仅 Windows 提供真实操作，其他平台由 Rust 空实现降级 */
+const isWindows = computed(() => appStore.platform?.os === 'windows');
+
+/**
+ * 让位/恢复 Win+V：改动注册表并重启资源管理器，失败时回读真实状态纠正开关。
+ * @param enable - true 让位给本应用
+ * @returns 无返回值（异步完成）
+ */
+async function onWinVChange(enable: boolean) {
+  if (winVToggling.value) return;
+  winVToggling.value = true;
+  try {
+    await appStore.setWinVOptimized(enable);
+  } catch (e) {
+    reportError('settings:winV', e);
+    try {
+      appStore.isWinVOptimized = await systemUseCases.isWinVOptimized();
+    } catch {
+      appStore.isWinVOptimized = false;
+    }
+    notify('settings.winVFailed', 'error');
+  } finally {
+    winVToggling.value = false;
+  }
+}
+
+/**
+ * 开关提权自启：非管理员时会弹一次 UAC；取消失败时回读真实状态。
+ * @param enable - true 安装最高权限登录任务
+ * @returns 无返回值（异步完成）
+ */
+async function onElevatedAutostartChange(enable: boolean) {
+  if (elevatedAutostartToggling.value) return;
+  elevatedAutostartToggling.value = true;
+  try {
+    await appStore.setElevatedAutostart(enable);
+    // 提权任务承担开机启动，同步普通自启标记让 UI 与实际行为一致
+    if (enable && !settings.autoStart) await settings.setAutoStart(true);
+    notify(enable ? 'settings.elevatedAutostartOn' : 'settings.elevatedAutostartOff', 'success');
+  } catch (e) {
+    reportError('settings:elevatedAutostart', e);
+    try {
+      appStore.isElevatedAutostart = await systemUseCases.isElevatedAutostartEnabled();
+    } catch {
+      appStore.isElevatedAutostart = false;
+    }
+    notify('settings.elevationCancelled', 'error');
+  } finally {
+    elevatedAutostartToggling.value = false;
+  }
+}
+
+/**
+ * 普通开机自启开关：关闭时连带卸掉提权任务，避免任务仍在后台拉起应用。
+ * @param enable - true 开启普通自启
+ * @returns 无返回值（异步完成）
+ */
+async function onAutoStartChange(enable: boolean) {
+  await settings.setAutoStart(enable);
+  if (enable || !appStore.isElevatedAutostart) return;
+  try {
+    await appStore.setElevatedAutostart(false);
+  } catch (e) {
+    reportError('settings:autoStart', e);
+  }
+}
+
+/**
+ * 以管理员身份重启：成功后进程退出，无需更新本地状态。
+ * @returns 无返回值（异步完成；UAC 取消时提示并保持运行）
+ */
+async function onRestartAsAdmin() {
+  try {
+    await appStore.restartAsAdmin();
+  } catch (e) {
+    reportError('settings:restartAsAdmin', e);
+  }
+}
 
 /**
  * 打开清空确认框，先保存当前滚动位置。
@@ -402,20 +485,66 @@ async function confirmReset() {
       <section class="mb-5">
         <h2 class="mb-2 text-xs font-medium uppercase tracking-wide text-content">{{ t('settings.system') }}</h2>
         <div class="flex flex-col" :style="{ rowGap: 'var(--list-gap)' }">
-          <SettingRow :label="t('settings.autoStart')">
-            <SettingSwitch :model-value="settings.autoStart" @update:model-value="settings.setAutoStart" />
-          </SettingRow>
-          <SettingRow :label="t('settings.hideTrayIcon')">
-            <SettingSwitch :model-value="settings.hideTrayIcon" @update:model-value="settings.setHideTrayIcon" />
-          </SettingRow>
-          <SettingRow :label="t('settings.shortcut')">
-            <SettingShortcut
-              :display-text="
-                capturingShortcut ? capturedDisplay || t('settings.shortcutCapturing') : settings.toggleShortcut
-              "
-              @click="startShortcutCapture"
-            />
-          </SettingRow>
+          <div>
+            <SettingRow :label="t('settings.autoStart')">
+              <SettingSwitch :model-value="settings.autoStart" @update:model-value="onAutoStartChange" />
+            </SettingRow>
+            <!-- 提权自启是开机自启的子选项：开启后才展开，复用折叠动画 -->
+            <CollapsibleRoot
+              v-if="isWindows"
+              :open="settings.autoStart"
+              :unmount-on-hide="false"
+              class="setting-reveal"
+            >
+              <CollapsibleContent force-mount :inert="!settings.autoStart">
+                <div :style="{ paddingTop: 'var(--list-gap)' }">
+                  <SettingRow :label="t('settings.elevatedAutostart')">
+                    <SettingSwitch
+                      :model-value="appStore.isElevatedAutostart"
+                      :loading="elevatedAutostartToggling"
+                      :title="t('settings.elevatedAutostartHint')"
+                      @update:model-value="onElevatedAutostartChange"
+                    />
+                  </SettingRow>
+                </div>
+              </CollapsibleContent>
+            </CollapsibleRoot>
+          </div>
+          <div>
+            <SettingRow :label="t('settings.hideTrayIcon')">
+              <SettingSwitch :model-value="settings.hideTrayIcon" @update:model-value="settings.setHideTrayIcon" />
+            </SettingRow>
+            <!-- Win+V 让位时快捷键由 Win+V 接管：收进同组，折叠后不再额外占用行间距 -->
+            <CollapsibleRoot :open="!appStore.isWinVOptimized" :unmount-on-hide="false" class="setting-reveal">
+              <CollapsibleContent force-mount :inert="appStore.isWinVOptimized">
+                <div :style="{ paddingTop: 'var(--list-gap)' }">
+                  <SettingRow :label="t('settings.shortcut')">
+                    <SettingShortcut
+                      :display-text="
+                        capturingShortcut ? capturedDisplay || t('settings.shortcutCapturing') : settings.toggleShortcut
+                      "
+                      @click="startShortcutCapture"
+                    />
+                  </SettingRow>
+                </div>
+              </CollapsibleContent>
+            </CollapsibleRoot>
+          </div>
+          <template v-if="isWindows">
+            <SettingRow :label="t('settings.winVOptimize')">
+              <SettingSwitch
+                :model-value="appStore.isWinVOptimized"
+                :loading="winVToggling"
+                :title="t('settings.winVOptimizeHint')"
+                @update:model-value="onWinVChange"
+              />
+            </SettingRow>
+            <SettingRow :label="t('settings.restartAsAdmin')" :disabled="appStore.isElevated">
+              <AppButton appearance="soft" :disabled="appStore.isElevated" @click="onRestartAsAdmin">
+                {{ t('settings.restart') }}
+              </AppButton>
+            </SettingRow>
+          </template>
         </div>
       </section>
 

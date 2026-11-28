@@ -19,7 +19,7 @@ provide('setting-row-label', props.label);
   <div
     data-tauri-drag-region="false"
     class="flex items-center justify-between rounded-lg"
-    :class="dense ? 'bg-transparent px-0 py-1.5' : 'bg-surface px-3 py-2'"
+    :class="dense ? 'bg-transparent px-0 py-1.5' : 'bg-card px-3 py-2'"
   >
     <span class="shrink-0 whitespace-nowrap text-sm" :class="disabled ? 'text-content-muted/60' : 'text-content'">
       {{ label }}
