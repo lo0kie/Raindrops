@@ -22,7 +22,7 @@ jobs:
       GITEE_REPO: ${{ vars.GITEE_REPO || 'Raindrops' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
