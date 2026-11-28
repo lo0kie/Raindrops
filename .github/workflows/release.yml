@@ -1,0 +1,112 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+      GITEE_OWNER: ${{ vars.GITEE_OWNER || 'look1e' }}
+      GITEE_REPO: ${{ vars.GITEE_REPO || 'Raindrops' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # 发布前同时校验 tag、package.json、Cargo.toml、Cargo.lock、tauri.conf.json
+      - name: Verify versions and tag
+        run: pnpm version:check "${{ github.ref_name }}"
+
+      # 长构建前先做轻量检查，避免打包到最后才发现类型/测试问题
+      - name: Preflight checks
+        run: |
+          pnpm format:check
+          pnpm lint
+          pnpm check
+          pnpm test
+
+      # Gitee Release 需要对应 tag 已存在；先同步 tag，失败在长构建前暴露
+      - name: Sync tag to Gitee
+        if: env.GITEE_TOKEN != ''
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          git remote add gitee "https://${GITEE_OWNER}:${GITEE_TOKEN}@gitee.com/${GITEE_OWNER}/${GITEE_REPO}.git"
+          git push gitee "refs/tags/${TAG}"
+
+      # 多架构预留：平台清单见 scripts/release-platforms.mjs；当前只配置 x64
+      - name: Build and publish release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Raindrops ${{ github.ref_name }}'
+          releaseBody: |
+            Windows installer for Raindrops ${{ github.ref_name }}.
+
+            Download the `*-setup.exe` asset below and run it to install.
+          releaseDraft: false
+          prerelease: false
+          args: --bundles nsis
+
+      # 客户端按 GitHub “latest release” 检查更新，发布后确认它确实可见且产物齐全
+      - name: Verify published release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "${{ github.ref_name }}" --json tagName,isDraft,isPrerelease,url,assets > release.json
+          node scripts/verify-release-assets.mjs release.json
+
+      # 可选：把同一批产物镜像到 Gitee，供国内用户手动下载
+      - name: Upload to Gitee release
+        if: env.GITEE_TOKEN != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          rm -rf gitee-assets
+          mkdir -p gitee-assets
+          gh release download "$TAG" --dir gitee-assets --pattern "*-setup.exe" --pattern "*.sig" --pattern "latest.json"
+          node scripts/upload-gitee.mjs

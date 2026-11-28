@@ -1,0 +1,71 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "raindrops",
+  "version": "0.1.0",
+  "identifier": "com.raindrops.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "raindrops",
+        "width": 340,
+        "height": 600,
+        "minWidth": 280,
+        "minHeight": 480,
+        "maxWidth": 400,
+        "maxHeight": 700,
+        "resizable": false,
+        "maximizable": false,
+        "decorations": false,
+        "transparent": true,
+        "windowEffects": {
+          "effects": ["acrylic", "mica"]
+        },
+        "backgroundColor": "#ffffff",
+        "noRedirectionBitmap": true,
+        "center": true,
+        "visible": false,
+        "skipTaskbar": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://api.github.com https://gitee.com ws://localhost:1420 ws://127.0.0.1:1420; object-src 'none'; base-uri 'self'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "publisher": "lo0kie",
+    "copyright": "Copyright (c) 2026 lo0kie",
+    "shortDescription": "轻量剪贴板历史管理工具",
+    "longDescription": "Raindrops 是一个常驻系统托盘的剪贴板历史工具：保存文本与图片条目，支持置顶、搜索、筛选、快捷键唤起与悬停预览，提供多套主题与紧凑列表。",
+    "category": "Utility",
+    "homepage": "https://github.com/lo0kie/Raindrops",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "template": "nsis-installer-template.nsi",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": true
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg1NTc3Mjc1RDkyOUFBMDEKUldRQnFpblpkWEpYaFdTQ0pQdGVocUE1cCtnV0hGTldCSWkxUXhTWitKV2swdVpVQ3l6MU56WXAK",
+      "endpoints": ["https://github.com/lo0kie/Raindrops/releases/latest/download/latest.json"]
+    }
+  }
+}

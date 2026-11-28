@@ -1,0 +1,44 @@
+{
+  "compilerOptions": {
+    // Tauri 使用常青 WebView2：类型层跟进 ESNext（含 ES2026），语法降级交给 Vite
+    "target": "ESNext",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    // 类型导入必须显式标记 type，杜绝值导入被静默剥离的不确定性
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "tsBuildInfoFile": "node_modules/.cache/vue-tsc/tsconfig.tsbuildinfo",
+    "jsx": "preserve",
+    "allowSyntheticDefaultImports": true,
+
+    /* Linting - 最严档 */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedSideEffectImports": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node", "unplugin-icons/types/vue"],
+
+    // TS 6 起 paths 直接相对 tsconfig 所在目录解析，无需 baseUrl
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue", "vite.config.ts"]
+}

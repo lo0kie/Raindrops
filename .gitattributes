@@ -1,0 +1,9 @@
+# 统一按 LF 检出，避免 Windows runner 上 Prettier（endOfLine: lf）误报
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.icns binary
+*.zip binary

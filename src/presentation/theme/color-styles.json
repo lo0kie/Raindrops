@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "defaultStyle": "glass",
+  "colorStyles": [
+    {
+      "id": "glass",
+      "labelKey": "settings.colorStyles.glass",
+      "colorScheme": "light",
+      "tokens": {
+        "--color-window": "rgb(255 255 255 / 0.32)",
+        "--color-canvas": "#ffffff",
+        "--color-surface": "rgb(255 255 255 / 0.45)",
+        "--color-surface-hover": "rgb(255 255 255 / 0.6)",
+        "--color-control": "rgb(255 255 255 / 0.55)",
+        "--color-control-hover": "#e5e5e5",
+        "--color-border": "#e5e5e5",
+        "--color-content": "#171717",
+        "--color-content-muted": "#454545",
+        "--color-accent": "#3b82f6",
+        "--color-overlay": "#f2f2f4",
+        "--color-track": "#d4d4d8"
+      },
+      "opaqueTokens": {
+        "--color-surface": "#ebebeb",
+        "--color-surface-hover": "#dedede",
+        "--color-control": "#ffffff",
+        "--color-control-hover": "#e5e5e5",
+        "--color-border": "#d5d5d5"
+      }
+    },
+    {
+      "id": "finder",
+      "labelKey": "settings.colorStyles.finder",
+      "colorScheme": "dark",
+      "tokens": {
+        "--color-window": "rgb(34 29 40 / 0.55)",
+        "--color-canvas": "#221d28",
+        "--color-surface": "rgb(56 52 60 / 0.75)",
+        "--color-surface-hover": "rgb(70 68 73 / 0.85)",
+        "--color-control": "rgb(255 255 255 / 0.12)",
+        "--color-control-hover": "#4b4752",
+        "--color-border": "#4a4650",
+        "--color-content": "#f5f3f7",
+        "--color-content-muted": "#b9b3c2",
+        "--color-accent": "#a78bfa",
+        "--color-overlay": "#3a3540",
+        "--color-track": "#26222b"
+      },
+      "opaqueTokens": {
+        "--color-surface": "#38343c",
+        "--color-surface-hover": "#464449",
+        "--color-control": "#4b4752"
+      }
+    },
+    {
+      "id": "nord",
+      "labelKey": "settings.colorStyles.nord",
+      "colorScheme": "dark",
+      "tokens": {
+        "--color-window": "rgb(27 31 38 / 0.55)",
+        "--color-canvas": "#1b1f26",
+        "--color-surface": "rgb(46 52 64 / 0.75)",
+        "--color-surface-hover": "rgb(59 66 82 / 0.85)",
+        "--color-control": "rgb(255 255 255 / 0.12)",
+        "--color-control-hover": "#434c5e",
+        "--color-border": "#434c5e",
+        "--color-content": "#eceff4",
+        "--color-content-muted": "#a3abb8",
+        "--color-accent": "#88c0d0",
+        "--color-overlay": "#333c49",
+        "--color-track": "#222a36"
+      },
+      "opaqueTokens": {
+        "--color-surface": "#2e3440",
+        "--color-surface-hover": "#3b4252",
+        "--color-control": "#3b4252"
+      }
+    },
+    {
+      "id": "dracula",
+      "labelKey": "settings.colorStyles.dracula",
+      "colorScheme": "dark",
+      "tokens": {
+        "--color-window": "rgb(40 42 54 / 0.55)",
+        "--color-canvas": "#282a36",
+        "--color-surface": "rgb(57 61 78 / 0.75)",
+        "--color-surface-hover": "rgb(68 71 90 / 0.85)",
+        "--color-control": "rgb(255 255 255 / 0.12)",
+        "--color-control-hover": "#4d5066",
+        "--color-border": "#4d5066",
+        "--color-content": "#f8f8f2",
+        "--color-content-muted": "#b8b9c6",
+        "--color-accent": "#bd93f9",
+        "--color-overlay": "#3a3d4e",
+        "--color-track": "#262936"
+      },
+      "opaqueTokens": {
+        "--color-surface": "#393d4e",
+        "--color-surface-hover": "#44475a",
+        "--color-control": "#44475a"
+      }
+    }
+  ]
+}

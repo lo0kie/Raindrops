@@ -1,0 +1,22 @@
+# Dependencies and generated output
+node_modules
+dist
+dist-ssr
+src-tauri/target
+src-tauri/gen
+# 拼音例外表是生成物，保持紧凑格式并避免 Prettier 改写
+src/presentation/utils/pinyin-overrides.json
+
+# Runtime / local secrets
+.tauri
+.tauri-dev.log
+.tauri-dev.pid
+*.log
+
+# Lockfiles are managed by package managers
+pnpm-lock.yaml
+src-tauri/Cargo.lock
+
+# Screenshots / share artifacts
+.screenshots
+.trae-html-share-packages

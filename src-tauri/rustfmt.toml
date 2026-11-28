@@ -1,0 +1,9 @@
+# 稳定版 rustfmt 可用选项（nightly-only 配置不要写在这里）
+edition = "2024"
+# 与 .prettierrc 的 printWidth 保持一致
+max_width = 120
+tab_spaces = 4
+newline_style = "Unix"
+use_small_heuristics = "Default"
+reorder_imports = true
+reorder_modules = true

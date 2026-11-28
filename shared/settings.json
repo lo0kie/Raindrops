@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "settings": {
+    "colorStyle": {
+      "key": "color_style",
+      "default": "glass",
+      "values": ["glass", "finder", "nord", "dracula"]
+    },
+    "layout": {
+      "key": "layout",
+      "default": "default",
+      "values": ["default", "custom"]
+    },
+    "accentColor": {
+      "key": "accent_color",
+      "default": "style",
+      "values": ["style", "blue", "violet", "teal", "rose", "custom"]
+    },
+    "accentCustomColor": {
+      "key": "accent_custom_color",
+      "default": "#7c3aed"
+    },
+    "fontFamily": {
+      "key": "font_family",
+      "default": "system"
+    },
+    "fontSize": {
+      "key": "font_size",
+      "default": 16,
+      "min": 12,
+      "max": 20
+    },
+    "cornerRadius": {
+      "key": "corner_radius",
+      "default": 16,
+      "min": 0,
+      "max": 24
+    },
+    "listGap": {
+      "key": "list_gap",
+      "default": 8,
+      "min": 0,
+      "max": 24
+    },
+    "listPadding": {
+      "key": "list_padding",
+      "default": 12,
+      "min": 0,
+      "max": 24
+    },
+    "maxItems": {
+      "key": "max_items",
+      "default": 10000,
+      "min": 1
+    },
+    "language": {
+      "key": "language",
+      "default": "zh-CN",
+      "values": ["zh-CN", "system"]
+    },
+    "windowSize": {
+      "key": "window_size",
+      "default": "medium",
+      "values": ["tiny", "small", "medium", "large"]
+    },
+    "toggleShortcut": {
+      "key": "toggle_shortcut",
+      "default": "Ctrl+Shift+V"
+    },
+    "autoStart": {
+      "key": "auto_start",
+      "default": false
+    },
+    "backgroundBlur": {
+      "key": "background_blur",
+      "default": true
+    },
+    "showAtCursor": {
+      "key": "show_at_cursor",
+      "default": false
+    },
+    "hideTrayIcon": {
+      "key": "hide_tray_icon",
+      "default": false
+    },
+    "showHoverPreview": {
+      "key": "show_hover_preview",
+      "default": true
+    },
+    "compactList": {
+      "key": "compact_list",
+      "default": false
+    },
+    "contentMaxLines": {
+      "key": "content_max_lines",
+      "default": 3,
+      "min": 1,
+      "max": 5
+    },
+    "showSearchBar": {
+      "key": "show_search_bar",
+      "default": true
+    },
+    "showBottomBar": {
+      "key": "show_bottom_bar",
+      "default": true
+    },
+    "moveToFrontOnPaste": {
+      "key": "move_to_front_on_paste",
+      "default": true
+    }
+  }
+}
