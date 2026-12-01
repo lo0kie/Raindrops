@@ -1,7 +1,7 @@
 {
   "name": "raindrops",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Windows clipboard history manager built with Tauri 2 and Vue 3.",
   "author": "lo0kie",
   "license": "MIT",
