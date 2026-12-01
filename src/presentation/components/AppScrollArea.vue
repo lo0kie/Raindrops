@@ -31,8 +31,12 @@ useScrollFade(viewport);
 const rootClass = computed(() =>
   [props.height ?? (props.grow ? 'min-h-0 flex-1' : ''), props.maxHeight].filter(Boolean).join(' ')
 );
-/** viewport 内边距，默认无 */
-const viewportClass = computed(() => props.padding ?? '');
+/**
+ * viewport 必须撑满 Root 的高度，否则内容会把 Root 撑开、overflow 不生效（滚不动）。
+ * reka-ui 的 viewport 自带 overflow:scroll 但没有高度，故这里统一加 h-full；
+ * 调用点的 padding class 追加在后，SettingsView 等处重复写 h-full 也无妨。
+ */
+const viewportClass = computed(() => `h-full ${props.padding ?? ''}`.trim());
 </script>
 
 <template>

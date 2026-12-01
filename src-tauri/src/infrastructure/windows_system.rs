@@ -24,6 +24,8 @@ mod platform {
     pub const INSTALL_HELPER_ARG: &str = "--install-elevated-autostart";
     pub const UNINSTALL_HELPER_ARG: &str = "--uninstall-elevated-autostart";
     pub const MINIMIZED_ARG: &str = "--minimized";
+    /// 管理员重启的命令行标记：新进程必须绕过单实例插件，否则会被当作第二个实例退出。
+    pub const ELEVATED_RESTART_ARG: &str = "--elevated-restart";
 
     const TASK_NAME: &str = r"Raindrops\ElevatedAutostart";
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -62,12 +64,13 @@ mod platform {
     pub fn restart_as_admin() -> Result<(), String> {
         let exe = to_wide(&exe_path()?);
         let verb = to_wide("runas");
+        let args = to_wide(ELEVATED_RESTART_ARG);
         unsafe {
             let result = ShellExecuteW(
                 None,
                 PCWSTR::from_raw(verb.as_ptr()),
                 PCWSTR::from_raw(exe.as_ptr()),
-                PCWSTR::null(),
+                PCWSTR::from_raw(args.as_ptr()),
                 PCWSTR::null(),
                 SW_SHOWNORMAL,
             );
@@ -76,6 +79,11 @@ mod platform {
             }
         }
         Ok(())
+    }
+
+    /// 管理员重启启动时释放单实例锁：旧进程会主动退出，新进程接管同一个应用实例。
+    pub fn release_single_instance(app: &tauri::AppHandle) {
+        tauri_plugin_single_instance::destroy(app);
     }
 
     /// Win+V 让位：禁用系统剪贴板历史 + 在 DisabledHotkeys 加/删 V。
@@ -384,6 +392,7 @@ mod platform {
     pub const INSTALL_HELPER_ARG: &str = "--install-elevated-autostart";
     pub const UNINSTALL_HELPER_ARG: &str = "--uninstall-elevated-autostart";
     pub const MINIMIZED_ARG: &str = "--minimized";
+    pub const ELEVATED_RESTART_ARG: &str = "--elevated-restart";
 
     pub fn is_elevated() -> bool {
         false
@@ -391,6 +400,7 @@ mod platform {
     pub fn restart_as_admin() -> Result<(), String> {
         Err("以管理员重启仅支持 Windows".to_owned())
     }
+    pub fn release_single_instance(_app: &tauri::AppHandle) {}
     pub fn disable_win_v(_enable: bool) -> Result<bool, String> {
         Ok(false)
     }

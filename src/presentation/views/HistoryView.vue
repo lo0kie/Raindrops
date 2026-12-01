@@ -116,6 +116,8 @@ useSortableList({
 // ListboxVirtualizer 自己持有虚拟窗口，不再需要 useVirtualRows 的 measureRow/scrollToIndex。
 const VIRTUAL_MIN_ROWS = 30;
 const virtualEnabled = computed(() => store.items.length >= VIRTUAL_MIN_ROWS);
+/** 虚拟列表当前条目顺序，用于区分分页追加与置顶/重排 */
+const virtualIds = computed(() => store.items.map(item => item.id));
 
 /**
  * 虚拟行高估值：以默认行数为基准，正文行数变化时按每行高度修正。
@@ -138,30 +140,51 @@ const estimateRowSize = (index: number): number => {
 };
 
 /**
- * 挂载后把行的真实高度（含行间距）交给 tanstack 虚拟器。
+ * 挂载后把行的真实高度交给 tanstack 虚拟器。
  * reka-ui 的虚拟列表只按估值定位，短文本行、图片行与估值不一致时会留下多余间距；
- * 间距放在虚拟行尺寸里而不是 DOM 内边距，点击行间空白不会命中条目。
+ * 行间距由 ListboxItem 的 paddingBottom 承担，使 TanStack 内置 ResizeObserver
+ * 测得的 border-box 高度与虚拟行尺寸一致，避免手动测量值被覆盖后卡片重叠。
  * @param rowRef - ListboxItem 的组件实例（取其根元素）或 DOM 节点
  * @param virtualizer - reka-ui 插槽暴露的 tanstack 虚拟器实例
  * @param index - 行在 items 中的下标
  * @returns 无返回值
  */
+/** 虚拟器实例由行 ref 回调提供，用于在顺序/布局变化时清除高度缓存 */
+let activeVirtualizer: {
+  measure: () => void;
+  resizeItem: (index: number, size: number) => void;
+} | null = null;
+
 function measureVirtualRow(
   rowRef: unknown,
-  virtualizer: { resizeItem: (index: number, size: number) => void },
+  virtualizer: { measure: () => void; resizeItem: (index: number, size: number) => void },
   index: number
 ) {
+  activeVirtualizer = virtualizer;
   const node = (rowRef as { $el?: unknown } | null)?.$el ?? rowRef;
   if (!(node instanceof HTMLElement)) return;
   /** 节点可能还没插入文档（挂载期 ref 早于父级插入），此时留到下一帧再量 */
   const measure = () => {
     if (!node.isConnected) return;
-    const gap = index === store.items.length - 1 ? 0 : settingsStore.listGap;
-    virtualizer.resizeItem(index, node.getBoundingClientRect().height + gap);
+    virtualizer.resizeItem(index, node.getBoundingClientRect().height);
   };
   if (node.isConnected) measure();
   else requestAnimationFrame(measure);
 }
+
+// 置顶、重排或筛选会改变同一索引对应的条目，旧的按索引测量缓存会让卡片重叠；
+// 分页只是在末尾追加，已有索引不变，无需清缓存。
+watch(virtualIds, (ids, previous) => {
+  const appendedOnly = previous.length < ids.length && previous.every((id, index) => id === ids[index]);
+  const trimmedOnly = ids.length < previous.length && ids.every((id, index) => id === previous[index]);
+  if (!appendedOnly && !trimmedOnly) activeVirtualizer?.measure();
+});
+
+// 布局设置改变会影响未渲染行的估值，一并清除测量缓存。
+watch(
+  () => [settingsStore.compactList, settingsStore.contentMaxLines, settingsStore.listGap],
+  () => activeVirtualizer?.measure()
+);
 
 /**
  * 打字跳转用的行文本；正文前 200 字足够区分条目，避免整段超长文本进入匹配。
@@ -517,7 +540,11 @@ onUnmounted(deactivateHistory);
                     :data-id="option.id"
                     :disabled="store.leavingIds.has(option.id)"
                     class="w-full"
-                    :style="{ paddingInline: `var(--list-padding)` }"
+                    :style="{
+                      paddingInline: 'var(--list-padding)',
+                      paddingBottom:
+                        virtualItem.index === store.items.length - 1 ? '0px' : `${settingsStore.listGap}px`,
+                    }"
                     @select="onItemSelect"
                   >
                     <HistoryItem

@@ -41,6 +41,11 @@ pub fn run() {
     if crate::infrastructure::windows_system::handle_startup_args(&startup_args) {
         return;
     }
+    // 管理员重启的新进程带独立标记；旧进程会在 ShellExecute 成功后退出。
+    // 先释放单实例锁，否则新进程会被当成第二个实例转交后立刻退出，用户看到的仍是普通权限窗口。
+    let elevated_restart = startup_args
+        .iter()
+        .any(|arg| arg == crate::infrastructure::windows_system::ELEVATED_RESTART_ARG);
 
     tauri::Builder::default()
         // 单实例：必须第一个注册。第二个进程会把参数转交给已运行实例后立即退出，
@@ -92,7 +97,10 @@ pub fn run() {
                 .with_state_flags(StateFlags::POSITION)
                 .build(),
         )
-        .setup(|app| {
+        .setup(move |app| {
+            if elevated_restart {
+                crate::infrastructure::windows_system::release_single_instance(app.handle());
+            }
             // 1. 准备路径并输出启动横幅
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;

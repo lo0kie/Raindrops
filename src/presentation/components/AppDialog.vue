@@ -54,8 +54,8 @@ const bodyMaxHeight = computed(() => (props.bodyHeight ? undefined : 'max-h-[min
         class="mx-auto flex max-h-[min(32rem,calc(100vh-1.5rem))] flex-col gap-3"
         :class="widthClass"
       >
-        <!-- header：标题 + 右侧操作；标题用插槽时可完全接管 -->
-        <div class="flex shrink-0 items-start justify-between gap-3">
+        <!-- header：标题、右侧操作与关闭按钮同处一个 flex 盒子，统一垂直居中 -->
+        <div class="flex shrink-0 items-center gap-2">
           <div class="min-w-0 flex-1">
             <slot name="title">
               <DialogTitle class="truncate text-sm font-medium text-content">{{ title }}</DialogTitle>
@@ -64,12 +64,10 @@ const bodyMaxHeight = computed(() => (props.bodyHeight ? undefined : 'max-h-[min
               {{ description }}
             </DialogDescription>
           </div>
-          <div class="flex shrink-0 items-center gap-1">
-            <slot name="header-extra" />
-            <AppButton v-if="!hideClose" icon-only size="md" :aria-label="t('history.close')" @click="open = false">
-              <CloseIcon class="h-3.5 w-3.5" />
-            </AppButton>
-          </div>
+          <slot name="header-extra" />
+          <AppButton v-if="!hideClose" icon-only size="md" :aria-label="t('history.close')" @click="open = false">
+            <CloseIcon class="h-3.5 w-3.5" />
+          </AppButton>
         </div>
 
         <!-- content：正文统一左右留 4px，滚动容器与高度上限由组件内部决定 -->
